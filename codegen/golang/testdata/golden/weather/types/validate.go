@@ -14,22 +14,32 @@ var (
 
 // Validate checks the constraints of CityCoordinates.
 func (v *CityCoordinates) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of CityCoordinates using opts.
+func (v *CityCoordinates) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.Latitude == nil {
-		errs.Add("latitude", "is required")
+		errs.Add("latitude", "required", "is required", nil)
 	}
 	if v.Longitude == nil {
-		errs.Add("longitude", "is required")
+		errs.Add("longitude", "required", "is required", nil)
 	}
 	return errs.Err()
 }
 
 // Validate checks the constraints of CitySummaries.
 func (v CitySummaries) Validate() error {
-	var errs smithy.ValidationErrors
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of CitySummaries using opts.
+func (v CitySummaries) ValidateWith(opts *smithy.Options) error {
+	errs := smithy.NewValidationErrors(opts)
 	v.validateContents(&errs, "")
 	return errs.Err()
 }
@@ -38,40 +48,50 @@ func (v CitySummaries) validateContents(errs *smithy.ValidationErrors, prefix st
 	for i := range v {
 		elem := v[i]
 		path := fmt.Sprintf("%s[%d]", prefix, i)
-		errs.AddNested(path, elem.Validate())
+		errs.AddNested(path, elem.ValidateWith(errs.Options()))
 	}
 }
 
 // Validate checks the constraints of CitySummary.
 func (v *CitySummary) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of CitySummary using opts.
+func (v *CitySummary) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.CityId == nil {
-		errs.Add("cityId", "is required")
+		errs.Add("cityId", "required", "is required", nil)
 	} else {
 		if !pattern0.MatchString(*v.CityId) {
-			errs.Add("cityId", "must match pattern `^[A-Za-z0-9 ]+$`")
+			errs.Add("cityId", "string.pattern", "must match pattern `^[A-Za-z0-9 ]+$`", map[string]any{"pattern": "^[A-Za-z0-9 ]+$"})
 		}
 	}
 	if v.Name == nil {
-		errs.Add("name", "is required")
+		errs.Add("name", "required", "is required", nil)
 	}
 	return errs.Err()
 }
 
 // Validate checks the constraints of GetCityInput.
 func (v *GetCityInput) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of GetCityInput using opts.
+func (v *GetCityInput) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.CityId == nil {
-		errs.Add("cityId", "is required")
+		errs.Add("cityId", "required", "is required", nil)
 	} else {
 		if !pattern0.MatchString(*v.CityId) {
-			errs.Add("cityId", "must match pattern `^[A-Za-z0-9 ]+$`")
+			errs.Add("cityId", "string.pattern", "must match pattern `^[A-Za-z0-9 ]+$`", map[string]any{"pattern": "^[A-Za-z0-9 ]+$"})
 		}
 	}
 	return errs.Err()
@@ -79,44 +99,59 @@ func (v *GetCityInput) Validate() error {
 
 // Validate checks the constraints of GetCityOutput.
 func (v *GetCityOutput) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of GetCityOutput using opts.
+func (v *GetCityOutput) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.Name == nil {
-		errs.Add("name", "is required")
+		errs.Add("name", "required", "is required", nil)
 	}
 	if v.Coordinates == nil {
-		errs.Add("coordinates", "is required")
+		errs.Add("coordinates", "required", "is required", nil)
 	} else {
-		errs.AddNested("coordinates", v.Coordinates.Validate())
+		errs.AddNested("coordinates", v.Coordinates.ValidateWith(errs.Options()))
 	}
 	return errs.Err()
 }
 
 // Validate checks the constraints of GetCurrentTimeOutput.
 func (v *GetCurrentTimeOutput) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of GetCurrentTimeOutput using opts.
+func (v *GetCurrentTimeOutput) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.Time == nil {
-		errs.Add("time", "is required")
+		errs.Add("time", "required", "is required", nil)
 	}
 	return errs.Err()
 }
 
 // Validate checks the constraints of GetForecastInput.
 func (v *GetForecastInput) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of GetForecastInput using opts.
+func (v *GetForecastInput) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.CityId == nil {
-		errs.Add("cityId", "is required")
+		errs.Add("cityId", "required", "is required", nil)
 	} else {
 		if !pattern0.MatchString(*v.CityId) {
-			errs.Add("cityId", "must match pattern `^[A-Za-z0-9 ]+$`")
+			errs.Add("cityId", "string.pattern", "must match pattern `^[A-Za-z0-9 ]+$`", map[string]any{"pattern": "^[A-Za-z0-9 ]+$"})
 		}
 	}
 	return errs.Err()
@@ -124,62 +159,87 @@ func (v *GetForecastInput) Validate() error {
 
 // Validate checks the constraints of GetForecastOutput.
 func (v *GetForecastOutput) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of GetForecastOutput using opts.
+func (v *GetForecastOutput) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.ChanceOfRain == nil {
-		errs.Add("chanceOfRain", "is required")
+		errs.Add("chanceOfRain", "required", "is required", nil)
 	}
 	if v.Low == nil {
-		errs.Add("low", "is required")
+		errs.Add("low", "required", "is required", nil)
 	}
 	if v.High == nil {
-		errs.Add("high", "is required")
+		errs.Add("high", "required", "is required", nil)
 	}
 	return errs.Err()
 }
 
 // Validate checks the constraints of ListCitiesInput.
 func (v *ListCitiesInput) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of ListCitiesInput using opts.
+func (v *ListCitiesInput) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	return errs.Err()
 }
 
 // Validate checks the constraints of ListCitiesOutput.
 func (v *ListCitiesOutput) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of ListCitiesOutput using opts.
+func (v *ListCitiesOutput) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.Items == nil {
-		errs.Add("items", "is required")
+		errs.Add("items", "required", "is required", nil)
 	} else {
-		errs.AddNested("items", v.Items.Validate())
+		errs.AddNested("items", v.Items.ValidateWith(errs.Options()))
 	}
 	return errs.Err()
 }
 
 // Validate checks the constraints of NoSuchResource.
 func (v *NoSuchResource) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of NoSuchResource using opts.
+func (v *NoSuchResource) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.ResourceType == nil {
-		errs.Add("resourceType", "is required")
+		errs.Add("resourceType", "required", "is required", nil)
 	}
 	return errs.Err()
 }
 
 // Validate checks the constraints of Unit.
 func (v *Unit) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of Unit using opts.
+func (v *Unit) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	return errs.Err()
 }

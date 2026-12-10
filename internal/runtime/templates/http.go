@@ -54,11 +54,11 @@ func ValidationErrorList(err error) []ValidationError {
 	}
 	var value ValidationErrors
 	if errors.As(err, &value) {
-		return value
+		return value.Errors
 	}
 	var pointer *ValidationErrors
 	if errors.As(err, &pointer) && pointer != nil {
-		return *pointer
+		return pointer.Errors
 	}
 	return nil
 }

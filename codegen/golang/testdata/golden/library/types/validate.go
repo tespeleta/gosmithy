@@ -15,73 +15,88 @@ var (
 
 // Validate checks the constraints of Author.
 func (v *Author) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of Author using opts.
+func (v *Author) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.Name == nil {
-		errs.Add("name", "is required")
+		errs.Add("name", "required", "is required", nil)
 	}
 	return errs.Err()
 }
 
 // Validate checks the constraints of Book.
 func (v *Book) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of Book using opts.
+func (v *Book) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.Isbn == nil {
-		errs.Add("isbn", "is required")
+		errs.Add("isbn", "required", "is required", nil)
 	} else {
 		if !pattern0.MatchString(*v.Isbn) {
-			errs.Add("isbn", "must match pattern `^(97[89])?[0-9]{10}$`")
+			errs.Add("isbn", "string.pattern", "must match pattern `^(97[89])?[0-9]{10}$`", map[string]any{"pattern": "^(97[89])?[0-9]{10}$"})
 		}
 	}
 	if v.Title == nil {
-		errs.Add("title", "is required")
+		errs.Add("title", "required", "is required", nil)
 	} else {
-		if utf8.RuneCountInString(*v.Title) < 1 {
-			errs.Add("title", "must be at least 1 character")
+		if n := utf8.RuneCountInString(*v.Title); n < 1 {
+			errs.Add("title", "string.minLength", "must be at least 1 character", map[string]any{"min": 1, "actual": n})
 		}
-		if utf8.RuneCountInString(*v.Title) > 200 {
-			errs.Add("title", "must be at most 200 characters")
+		if n := utf8.RuneCountInString(*v.Title); n > 200 {
+			errs.Add("title", "string.maxLength", "must be at most 200 characters", map[string]any{"max": 200, "actual": n})
 		}
 	}
 	if v.Genre == nil {
-		errs.Add("genre", "is required")
+		errs.Add("genre", "required", "is required", nil)
 	} else {
 		if !(*v.Genre).Valid() {
-			errs.Add("genre", "must be one of: fiction, non-fiction, reference")
+			errs.Add("genre", "enum.invalid", "must be one of: fiction, non-fiction, reference", map[string]any{"values": "fiction, non-fiction, reference"})
 		}
 	}
 	if v.Author == nil {
-		errs.Add("author", "is required")
+		errs.Add("author", "required", "is required", nil)
 	} else {
-		errs.AddNested("author", v.Author.Validate())
+		errs.AddNested("author", v.Author.ValidateWith(errs.Options()))
 	}
 	if v.Rating != nil {
 		if int64(*v.Rating) < 0 {
-			errs.Add("rating", "must be greater than or equal to 0")
+			errs.Add("rating", "number.minimum", "must be greater than or equal to 0", map[string]any{"min": "0"})
 		}
 		if int64(*v.Rating) > 100 {
-			errs.Add("rating", "must be less than or equal to 100")
+			errs.Add("rating", "number.maximum", "must be less than or equal to 100", map[string]any{"max": "100"})
 		}
 	}
 	if v.ReadingLevel != nil {
 		if !(*v.ReadingLevel).Valid() {
-			errs.Add("readingLevel", "must be one of: 1, 2, 3")
+			errs.Add("readingLevel", "enum.invalid", "must be one of: 1, 2, 3", map[string]any{"values": "1, 2, 3"})
 		}
 	}
 	if v.Tags != nil {
-		errs.AddNested("tags", v.Tags.Validate())
+		errs.AddNested("tags", v.Tags.ValidateWith(errs.Options()))
 	}
 	return errs.Err()
 }
 
 // Validate checks the constraints of BookList.
 func (v BookList) Validate() error {
-	var errs smithy.ValidationErrors
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of BookList using opts.
+func (v BookList) ValidateWith(opts *smithy.Options) error {
+	errs := smithy.NewValidationErrors(opts)
 	v.validateContents(&errs, "")
 	return errs.Err()
 }
@@ -90,24 +105,29 @@ func (v BookList) validateContents(errs *smithy.ValidationErrors, prefix string)
 	for i := range v {
 		elem := v[i]
 		path := fmt.Sprintf("%s[%d]", prefix, i)
-		errs.AddNested(path, elem.Validate())
+		errs.AddNested(path, elem.ValidateWith(errs.Options()))
 	}
 }
 
 // Validate checks the constraints of BookNotFound.
 func (v *BookNotFound) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of BookNotFound using opts.
+func (v *BookNotFound) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.Message == nil {
-		errs.Add("message", "is required")
+		errs.Add("message", "required", "is required", nil)
 	}
 	if v.Isbn == nil {
-		errs.Add("isbn", "is required")
+		errs.Add("isbn", "required", "is required", nil)
 	} else {
 		if !pattern0.MatchString(*v.Isbn) {
-			errs.Add("isbn", "must match pattern `^(97[89])?[0-9]{10}$`")
+			errs.Add("isbn", "string.pattern", "must match pattern `^(97[89])?[0-9]{10}$`", map[string]any{"pattern": "^(97[89])?[0-9]{10}$"})
 		}
 	}
 	return errs.Err()
@@ -115,19 +135,29 @@ func (v *BookNotFound) Validate() error {
 
 // Validate checks the constraints of ExternalReference.
 func (v *ExternalReference) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of ExternalReference using opts.
+func (v *ExternalReference) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.Url == nil {
-		errs.Add("url", "is required")
+		errs.Add("url", "required", "is required", nil)
 	}
 	return errs.Err()
 }
 
 // Validate checks the constraints of GenreList.
 func (v GenreList) Validate() error {
-	var errs smithy.ValidationErrors
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of GenreList using opts.
+func (v GenreList) ValidateWith(opts *smithy.Options) error {
+	errs := smithy.NewValidationErrors(opts)
 	v.validateContents(&errs, "")
 	return errs.Err()
 }
@@ -137,22 +167,27 @@ func (v GenreList) validateContents(errs *smithy.ValidationErrors, prefix string
 		elem := v[i]
 		path := fmt.Sprintf("%s[%d]", prefix, i)
 		if !elem.Valid() {
-			errs.Add(path, "must be one of: fiction, non-fiction, reference")
+			errs.Add(path, "enum.invalid", "must be one of: fiction, non-fiction, reference", map[string]any{"values": "fiction, non-fiction, reference"})
 		}
 	}
 }
 
 // Validate checks the constraints of GetBookInput.
 func (v *GetBookInput) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of GetBookInput using opts.
+func (v *GetBookInput) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.Isbn == nil {
-		errs.Add("isbn", "is required")
+		errs.Add("isbn", "required", "is required", nil)
 	} else {
 		if !pattern0.MatchString(*v.Isbn) {
-			errs.Add("isbn", "must match pattern `^(97[89])?[0-9]{10}$`")
+			errs.Add("isbn", "string.pattern", "must match pattern `^(97[89])?[0-9]{10}$`", map[string]any{"pattern": "^(97[89])?[0-9]{10}$"})
 		}
 	}
 	return errs.Err()
@@ -160,33 +195,43 @@ func (v *GetBookInput) Validate() error {
 
 // Validate checks the constraints of GetBookOutput.
 func (v *GetBookOutput) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of GetBookOutput using opts.
+func (v *GetBookOutput) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.Book == nil {
-		errs.Add("book", "is required")
+		errs.Add("book", "required", "is required", nil)
 	} else {
-		errs.AddNested("book", v.Book.Validate())
+		errs.AddNested("book", v.Book.ValidateWith(errs.Options()))
 	}
 	if v.Related != nil {
-		errs.AddNested("related", v.Related.Validate())
+		errs.AddNested("related", v.Related.ValidateWith(errs.Options()))
 	}
 	return errs.Err()
 }
 
 // Validate checks the constraints of ListBooksInput.
 func (v *ListBooksInput) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of ListBooksInput using opts.
+func (v *ListBooksInput) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.Genres != nil {
-		if len(v.Genres) < 1 {
-			errs.Add("genres", "must be at least 1 item")
+		if n := len(v.Genres); n < 1 {
+			errs.Add("genres", "list.minItems", "must be at least 1 item", map[string]any{"min": 1, "actual": n})
 		}
-		if len(v.Genres) > 20 {
-			errs.Add("genres", "must be at most 20 items")
+		if n := len(v.Genres); n > 20 {
+			errs.Add("genres", "list.maxItems", "must be at most 20 items", map[string]any{"max": 20, "actual": n})
 		}
 		v.Genres.validateContents(&errs, "genres")
 	}
@@ -195,56 +240,71 @@ func (v *ListBooksInput) Validate() error {
 
 // Validate checks the constraints of ListBooksOutput.
 func (v *ListBooksOutput) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of ListBooksOutput using opts.
+func (v *ListBooksOutput) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.Books == nil {
-		errs.Add("books", "is required")
+		errs.Add("books", "required", "is required", nil)
 	} else {
-		errs.AddNested("books", v.Books.Validate())
+		errs.AddNested("books", v.Books.ValidateWith(errs.Options()))
 	}
 	if v.Shelves != nil {
-		errs.AddNested("shelves", v.Shelves.Validate())
+		errs.AddNested("shelves", v.Shelves.ValidateWith(errs.Options()))
 	}
 	return errs.Err()
 }
 
 // Validate checks the constraints of Magazine.
 func (v *Magazine) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of Magazine using opts.
+func (v *Magazine) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.Title == nil {
-		errs.Add("title", "is required")
+		errs.Add("title", "required", "is required", nil)
 	}
 	if v.Issue == nil {
-		errs.Add("issue", "is required")
+		errs.Add("issue", "required", "is required", nil)
 	}
 	return errs.Err()
 }
 
 // Validate checks the constraints of SearchInput.
 func (v *SearchInput) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of SearchInput using opts.
+func (v *SearchInput) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.Query == nil {
-		errs.Add("query", "is required")
+		errs.Add("query", "required", "is required", nil)
 	}
 	if v.Genre != nil {
 		if !(*v.Genre).Valid() {
-			errs.Add("genre", "must be one of: fiction, non-fiction, reference")
+			errs.Add("genre", "enum.invalid", "must be one of: fiction, non-fiction, reference", map[string]any{"values": "fiction, non-fiction, reference"})
 		}
 	}
 	if v.MinRating != nil {
 		if int64(*v.MinRating) < 0 {
-			errs.Add("minRating", "must be greater than or equal to 0")
+			errs.Add("minRating", "number.minimum", "must be greater than or equal to 0", map[string]any{"min": "0"})
 		}
 		if int64(*v.MinRating) > 100 {
-			errs.Add("minRating", "must be less than or equal to 100")
+			errs.Add("minRating", "number.maximum", "must be less than or equal to 100", map[string]any{"max": "100"})
 		}
 	}
 	return errs.Err()
@@ -252,24 +312,34 @@ func (v *SearchInput) Validate() error {
 
 // Validate checks the constraints of SearchOutput.
 func (v *SearchOutput) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of SearchOutput using opts.
+func (v *SearchOutput) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.Results == nil {
-		errs.Add("results", "is required")
+		errs.Add("results", "required", "is required", nil)
 	} else {
-		errs.AddNested("results", v.Results.Validate())
+		errs.AddNested("results", v.Results.ValidateWith(errs.Options()))
 	}
 	if v.Total == nil {
-		errs.Add("total", "is required")
+		errs.Add("total", "required", "is required", nil)
 	}
 	return errs.Err()
 }
 
 // Validate checks the constraints of SearchResults.
 func (v SearchResults) Validate() error {
-	var errs smithy.ValidationErrors
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of SearchResults using opts.
+func (v SearchResults) ValidateWith(opts *smithy.Options) error {
+	errs := smithy.NewValidationErrors(opts)
 	v.validateContents(&errs, "")
 	return errs.Err()
 }
@@ -279,7 +349,12 @@ func (v SearchResults) validateContents(errs *smithy.ValidationErrors, prefix st
 
 // Validate checks the constraints of Shelf.
 func (v Shelf) Validate() error {
-	var errs smithy.ValidationErrors
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of Shelf using opts.
+func (v Shelf) ValidateWith(opts *smithy.Options) error {
+	errs := smithy.NewValidationErrors(opts)
 	v.validateContents(&errs, "")
 	return errs.Err()
 }
@@ -287,13 +362,18 @@ func (v Shelf) Validate() error {
 func (v Shelf) validateContents(errs *smithy.ValidationErrors, prefix string) {
 	for k, elem := range v {
 		path := fmt.Sprintf("%s[%v]", prefix, k)
-		errs.AddNested(path, elem.Validate())
+		errs.AddNested(path, elem.ValidateWith(errs.Options()))
 	}
 }
 
 // Validate checks the constraints of Tags.
 func (v Tags) Validate() error {
-	var errs smithy.ValidationErrors
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of Tags using opts.
+func (v Tags) ValidateWith(opts *smithy.Options) error {
+	errs := smithy.NewValidationErrors(opts)
 	v.validateContents(&errs, "")
 	return errs.Err()
 }
@@ -303,9 +383,14 @@ func (v Tags) validateContents(errs *smithy.ValidationErrors, prefix string) {
 
 // Validate checks the constraints of Unit.
 func (v *Unit) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of Unit using opts.
+func (v *Unit) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	return errs.Err()
 }

@@ -18,7 +18,12 @@ var (
 
 // Validate checks the constraints of Attributes.
 func (v Attributes) Validate() error {
-	var errs smithy.ValidationErrors
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of Attributes using opts.
+func (v Attributes) ValidateWith(opts *smithy.Options) error {
+	errs := smithy.NewValidationErrors(opts)
 	v.validateContents(&errs, "")
 	return errs.Err()
 }
@@ -28,7 +33,12 @@ func (v Attributes) validateContents(errs *smithy.ValidationErrors, prefix strin
 
 // Validate checks the constraints of BigDecimals.
 func (v BigDecimals) Validate() error {
-	var errs smithy.ValidationErrors
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of BigDecimals using opts.
+func (v BigDecimals) ValidateWith(opts *smithy.Options) error {
+	errs := smithy.NewValidationErrors(opts)
 	v.validateContents(&errs, "")
 	return errs.Err()
 }
@@ -37,115 +47,130 @@ func (v BigDecimals) validateContents(errs *smithy.ValidationErrors, prefix stri
 	for k, elem := range v {
 		path := fmt.Sprintf("%s[%v]", prefix, k)
 		if decimalLess(elem, Decimal("0.000000000000000000000000000001")) {
-			errs.Add(path, "must be greater than or equal to 0.000000000000000000000000000001")
+			errs.Add(path, "number.minimum", "must be greater than or equal to 0.000000000000000000000000000001", map[string]any{"min": "0.000000000000000000000000000001"})
 		}
 		if decimalGreater(elem, Decimal("100.500000000000000000000000000001")) {
-			errs.Add(path, "must be less than or equal to 100.500000000000000000000000000001")
+			errs.Add(path, "number.maximum", "must be less than or equal to 100.500000000000000000000000000001", map[string]any{"max": "100.500000000000000000000000000001"})
 		}
 	}
 }
 
 // Validate checks the constraints of BigNumbers.
 func (v *BigNumbers) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of BigNumbers using opts.
+func (v *BigNumbers) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.Huge != nil {
 		if bigIntLess(v.Huge, "-123456789012345678901234567890") {
-			errs.Add("huge", "must be greater than or equal to -123456789012345678901234567890")
+			errs.Add("huge", "number.minimum", "must be greater than or equal to -123456789012345678901234567890", map[string]any{"min": "-123456789012345678901234567890"})
 		}
 		if bigIntGreater(v.Huge, "123456789012345678901234567890") {
-			errs.Add("huge", "must be less than or equal to 123456789012345678901234567890")
+			errs.Add("huge", "number.maximum", "must be less than or equal to 123456789012345678901234567890", map[string]any{"max": "123456789012345678901234567890"})
 		}
 	}
 	if v.Precise != nil {
 		if decimalLess(*v.Precise, Decimal("0.000000000000000000000000000001")) {
-			errs.Add("precise", "must be greater than or equal to 0.000000000000000000000000000001")
+			errs.Add("precise", "number.minimum", "must be greater than or equal to 0.000000000000000000000000000001", map[string]any{"min": "0.000000000000000000000000000001"})
 		}
 		if decimalGreater(*v.Precise, Decimal("100.500000000000000000000000000001")) {
-			errs.Add("precise", "must be less than or equal to 100.500000000000000000000000000001")
+			errs.Add("precise", "number.maximum", "must be less than or equal to 100.500000000000000000000000000001", map[string]any{"max": "100.500000000000000000000000000001"})
 		}
 	}
 	if v.Limited != nil {
 		if bigIntLess(v.Limited, "10") {
-			errs.Add("limited", "must be greater than or equal to 10")
+			errs.Add("limited", "number.minimum", "must be greater than or equal to 10", map[string]any{"min": "10"})
 		}
 		if bigIntGreater(v.Limited, "20") {
-			errs.Add("limited", "must be less than or equal to 20")
+			errs.Add("limited", "number.maximum", "must be less than or equal to 20", map[string]any{"max": "20"})
 		}
 	}
 	if v.Overridden != nil {
 		if bigIntLess(v.Overridden, "1") {
-			errs.Add("overridden", "must be greater than or equal to 1")
+			errs.Add("overridden", "number.minimum", "must be greater than or equal to 1", map[string]any{"min": "1"})
 		}
 	}
 	if v.OverriddenDecimal != nil {
 		if decimalGreater(*v.OverriddenDecimal, Decimal("1.5")) {
-			errs.Add("overriddenDecimal", "must be less than or equal to 1.5")
+			errs.Add("overriddenDecimal", "number.maximum", "must be less than or equal to 1.5", map[string]any{"max": "1.5"})
 		}
 	}
 	if v.RequiredPrecise == nil {
-		errs.Add("requiredPrecise", "is required")
+		errs.Add("requiredPrecise", "required", "is required", nil)
 	} else {
 		if decimalLess(*v.RequiredPrecise, Decimal("0.000000000000000000000000000001")) {
-			errs.Add("requiredPrecise", "must be greater than or equal to 0.000000000000000000000000000001")
+			errs.Add("requiredPrecise", "number.minimum", "must be greater than or equal to 0.000000000000000000000000000001", map[string]any{"min": "0.000000000000000000000000000001"})
 		}
 		if decimalGreater(*v.RequiredPrecise, Decimal("100.500000000000000000000000000001")) {
-			errs.Add("requiredPrecise", "must be less than or equal to 100.500000000000000000000000000001")
+			errs.Add("requiredPrecise", "number.maximum", "must be less than or equal to 100.500000000000000000000000000001", map[string]any{"max": "100.500000000000000000000000000001"})
 		}
 	}
 	if v.RequiredHuge == nil {
-		errs.Add("requiredHuge", "is required")
+		errs.Add("requiredHuge", "required", "is required", nil)
 	} else {
 		if bigIntLess(v.RequiredHuge, "-123456789012345678901234567890") {
-			errs.Add("requiredHuge", "must be greater than or equal to -123456789012345678901234567890")
+			errs.Add("requiredHuge", "number.minimum", "must be greater than or equal to -123456789012345678901234567890", map[string]any{"min": "-123456789012345678901234567890"})
 		}
 		if bigIntGreater(v.RequiredHuge, "123456789012345678901234567890") {
-			errs.Add("requiredHuge", "must be less than or equal to 123456789012345678901234567890")
+			errs.Add("requiredHuge", "number.maximum", "must be less than or equal to 123456789012345678901234567890", map[string]any{"max": "123456789012345678901234567890"})
 		}
 	}
 	if v.SparseInts != nil {
-		errs.AddNested("sparseInts", v.SparseInts.Validate())
+		errs.AddNested("sparseInts", v.SparseInts.ValidateWith(errs.Options()))
 	}
 	if v.SparseDecimals != nil {
-		errs.AddNested("sparseDecimals", v.SparseDecimals.Validate())
+		errs.AddNested("sparseDecimals", v.SparseDecimals.ValidateWith(errs.Options()))
 	}
 	if v.Decimals != nil {
-		errs.AddNested("decimals", v.Decimals.Validate())
+		errs.AddNested("decimals", v.Decimals.ValidateWith(errs.Options()))
 	}
 	return errs.Err()
 }
 
 // Validate checks the constraints of Circle.
 func (v *Circle) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of Circle using opts.
+func (v *Circle) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.Radius == nil {
-		errs.Add("radius", "is required")
+		errs.Add("radius", "required", "is required", nil)
 	}
 	return errs.Err()
 }
 
 // Validate checks the constraints of GetThingInput.
 func (v *GetThingInput) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of GetThingInput using opts.
+func (v *GetThingInput) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.Id == nil {
-		errs.Add("id", "is required")
+		errs.Add("id", "required", "is required", nil)
 	} else {
-		if utf8.RuneCountInString(*v.Id) < 2 {
-			errs.Add("id", "must be at least 2 characters")
+		if n := utf8.RuneCountInString(*v.Id); n < 2 {
+			errs.Add("id", "string.minLength", "must be at least 2 characters", map[string]any{"min": 2, "actual": n})
 		}
-		if utf8.RuneCountInString(*v.Id) > 16 {
-			errs.Add("id", "must be at most 16 characters")
+		if n := utf8.RuneCountInString(*v.Id); n > 16 {
+			errs.Add("id", "string.maxLength", "must be at most 16 characters", map[string]any{"max": 16, "actual": n})
 		}
 		if !pattern0.MatchString(*v.Id) {
-			errs.Add("id", "must match pattern `^[a-z]+$`")
+			errs.Add("id", "string.pattern", "must match pattern `^[a-z]+$`", map[string]any{"pattern": "^[a-z]+$"})
 		}
 	}
 	return errs.Err()
@@ -153,43 +178,53 @@ func (v *GetThingInput) Validate() error {
 
 // Validate checks the constraints of GetThingOutput.
 func (v *GetThingOutput) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of GetThingOutput using opts.
+func (v *GetThingOutput) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.Thing != nil {
-		errs.AddNested("thing", v.Thing.Validate())
+		errs.AddNested("thing", v.Thing.ValidateWith(errs.Options()))
 	}
 	if v.Related != nil {
-		errs.AddNested("related", v.Related.Validate())
+		errs.AddNested("related", v.Related.ValidateWith(errs.Options()))
 	}
 	if v.Index != nil {
-		errs.AddNested("index", v.Index.Validate())
+		errs.AddNested("index", v.Index.ValidateWith(errs.Options()))
 	}
 	if v.Old != nil {
-		errs.AddNested("old", v.Old.Validate())
+		errs.AddNested("old", v.Old.ValidateWith(errs.Options()))
 	}
 	if v.Scalars != nil {
-		errs.AddNested("scalars", v.Scalars.Validate())
+		errs.AddNested("scalars", v.Scalars.ValidateWith(errs.Options()))
 	}
 	if v.BigNumbers != nil {
-		errs.AddNested("bigNumbers", v.BigNumbers.Validate())
+		errs.AddNested("bigNumbers", v.BigNumbers.ValidateWith(errs.Options()))
 	}
 	return errs.Err()
 }
 
 // Validate checks the constraints of ListThingsInput.
 func (v *ListThingsInput) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of ListThingsInput using opts.
+func (v *ListThingsInput) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.Ids != nil {
-		if len(v.Ids) < 1 {
-			errs.Add("ids", "must be at least 1 item")
+		if n := len(v.Ids); n < 1 {
+			errs.Add("ids", "list.minItems", "must be at least 1 item", map[string]any{"min": 1, "actual": n})
 		}
-		if len(v.Ids) > 10 {
-			errs.Add("ids", "must be at most 10 items")
+		if n := len(v.Ids); n > 10 {
+			errs.Add("ids", "list.maxItems", "must be at most 10 items", map[string]any{"max": 10, "actual": n})
 		}
 		v.Ids.validateContents(&errs, "ids")
 	}
@@ -198,40 +233,60 @@ func (v *ListThingsInput) Validate() error {
 
 // Validate checks the constraints of ListThingsOutput.
 func (v *ListThingsOutput) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of ListThingsOutput using opts.
+func (v *ListThingsOutput) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.Things != nil {
-		errs.AddNested("things", v.Things.Validate())
+		errs.AddNested("things", v.Things.ValidateWith(errs.Options()))
 	}
 	return errs.Err()
 }
 
 // Validate checks the constraints of Nested.
 func (v *Nested) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of Nested using opts.
+func (v *Nested) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.Value == nil {
-		errs.Add("value", "is required")
+		errs.Add("value", "required", "is required", nil)
 	}
 	return errs.Err()
 }
 
 // Validate checks the constraints of OldThing.
 func (v *OldThing) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of OldThing using opts.
+func (v *OldThing) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	return errs.Err()
 }
 
 // Validate checks the constraints of OptionalAttributes.
 func (v OptionalAttributes) Validate() error {
-	var errs smithy.ValidationErrors
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of OptionalAttributes using opts.
+func (v OptionalAttributes) ValidateWith(opts *smithy.Options) error {
+	errs := smithy.NewValidationErrors(opts)
 	v.validateContents(&errs, "")
 	return errs.Err()
 }
@@ -241,7 +296,12 @@ func (v OptionalAttributes) validateContents(errs *smithy.ValidationErrors, pref
 
 // Validate checks the constraints of OptionalTags.
 func (v OptionalTags) Validate() error {
-	var errs smithy.ValidationErrors
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of OptionalTags using opts.
+func (v OptionalTags) ValidateWith(opts *smithy.Options) error {
+	errs := smithy.NewValidationErrors(opts)
 	v.validateContents(&errs, "")
 	return errs.Err()
 }
@@ -251,14 +311,14 @@ func (v OptionalTags) validateContents(errs *smithy.ValidationErrors, prefix str
 		elem := v[i]
 		path := fmt.Sprintf("%s[%d]", prefix, i)
 		if elem != nil {
-			if utf8.RuneCountInString(*elem) < 1 {
-				errs.Add(path, "must be at least 1 character")
+			if n := utf8.RuneCountInString(*elem); n < 1 {
+				errs.Add(path, "string.minLength", "must be at least 1 character", map[string]any{"min": 1, "actual": n})
 			}
-			if utf8.RuneCountInString(*elem) > 8 {
-				errs.Add(path, "must be at most 8 characters")
+			if n := utf8.RuneCountInString(*elem); n > 8 {
+				errs.Add(path, "string.maxLength", "must be at most 8 characters", map[string]any{"max": 8, "actual": n})
 			}
 			if !pattern1.MatchString(*elem) {
-				errs.Add(path, "must match pattern `^[a-z0-9-]+$`")
+				errs.Add(path, "string.pattern", "must match pattern `^[a-z0-9-]+$`", map[string]any{"pattern": "^[a-z0-9-]+$"})
 			}
 		}
 	}
@@ -266,62 +326,82 @@ func (v OptionalTags) validateContents(errs *smithy.ValidationErrors, prefix str
 
 // Validate checks the constraints of PutThingInput.
 func (v *PutThingInput) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of PutThingInput using opts.
+func (v *PutThingInput) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.Id == nil {
-		errs.Add("id", "is required")
+		errs.Add("id", "required", "is required", nil)
 	} else {
-		if utf8.RuneCountInString(*v.Id) < 2 {
-			errs.Add("id", "must be at least 2 characters")
+		if n := utf8.RuneCountInString(*v.Id); n < 2 {
+			errs.Add("id", "string.minLength", "must be at least 2 characters", map[string]any{"min": 2, "actual": n})
 		}
-		if utf8.RuneCountInString(*v.Id) > 16 {
-			errs.Add("id", "must be at most 16 characters")
+		if n := utf8.RuneCountInString(*v.Id); n > 16 {
+			errs.Add("id", "string.maxLength", "must be at most 16 characters", map[string]any{"max": 16, "actual": n})
 		}
 		if !pattern0.MatchString(*v.Id) {
-			errs.Add("id", "must match pattern `^[a-z]+$`")
+			errs.Add("id", "string.pattern", "must match pattern `^[a-z]+$`", map[string]any{"pattern": "^[a-z]+$"})
 		}
 	}
 	if v.Thing == nil {
-		errs.Add("thing", "is required")
+		errs.Add("thing", "required", "is required", nil)
 	} else {
-		errs.AddNested("thing", v.Thing.Validate())
+		errs.AddNested("thing", v.Thing.ValidateWith(errs.Options()))
 	}
 	return errs.Err()
 }
 
 // Validate checks the constraints of PutThingOutput.
 func (v *PutThingOutput) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of PutThingOutput using opts.
+func (v *PutThingOutput) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.Thing != nil {
-		errs.AddNested("thing", v.Thing.Validate())
+		errs.AddNested("thing", v.Thing.ValidateWith(errs.Options()))
 	}
 	return errs.Err()
 }
 
 // Validate checks the constraints of Scalars.
 func (v *Scalars) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of Scalars using opts.
+func (v *Scalars) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.OptionalMap != nil {
-		errs.AddNested("optionalMap", v.OptionalMap.Validate())
+		errs.AddNested("optionalMap", v.OptionalMap.ValidateWith(errs.Options()))
 	}
 	return errs.Err()
 }
 
 // Validate checks the constraints of Scores.
 func (v Scores) Validate() error {
-	var errs smithy.ValidationErrors
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of Scores using opts.
+func (v Scores) ValidateWith(opts *smithy.Options) error {
+	errs := smithy.NewValidationErrors(opts)
 	for i := 0; i < len(v); i++ {
 		for j := i + 1; j < len(v); j++ {
 			if reflect.DeepEqual((v)[i], (v)[j]) {
-				errs.Add(fmt.Sprintf("%s[%d]", "", i), "must contain unique items")
+				errs.Add(fmt.Sprintf("%s[%d]", "", i), "list.uniqueItems", "must contain unique items", map[string]any{"index": i})
 				break
 			}
 		}
@@ -335,17 +415,22 @@ func (v Scores) validateContents(errs *smithy.ValidationErrors, prefix string) {
 		elem := v[i]
 		path := fmt.Sprintf("%s[%d]", prefix, i)
 		if int64(elem) < 0 {
-			errs.Add(path, "must be greater than or equal to 0")
+			errs.Add(path, "number.minimum", "must be greater than or equal to 0", map[string]any{"min": "0"})
 		}
 		if int64(elem) > 10 {
-			errs.Add(path, "must be less than or equal to 10")
+			errs.Add(path, "number.maximum", "must be less than or equal to 10", map[string]any{"max": "10"})
 		}
 	}
 }
 
 // Validate checks the constraints of SparseBigDecimals.
 func (v SparseBigDecimals) Validate() error {
-	var errs smithy.ValidationErrors
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of SparseBigDecimals using opts.
+func (v SparseBigDecimals) ValidateWith(opts *smithy.Options) error {
+	errs := smithy.NewValidationErrors(opts)
 	v.validateContents(&errs, "")
 	return errs.Err()
 }
@@ -356,10 +441,10 @@ func (v SparseBigDecimals) validateContents(errs *smithy.ValidationErrors, prefi
 		path := fmt.Sprintf("%s[%d]", prefix, i)
 		if elem != nil {
 			if decimalLess(*elem, Decimal("0.000000000000000000000000000001")) {
-				errs.Add(path, "must be greater than or equal to 0.000000000000000000000000000001")
+				errs.Add(path, "number.minimum", "must be greater than or equal to 0.000000000000000000000000000001", map[string]any{"min": "0.000000000000000000000000000001"})
 			}
 			if decimalGreater(*elem, Decimal("100.500000000000000000000000000001")) {
-				errs.Add(path, "must be less than or equal to 100.500000000000000000000000000001")
+				errs.Add(path, "number.maximum", "must be less than or equal to 100.500000000000000000000000000001", map[string]any{"max": "100.500000000000000000000000000001"})
 			}
 		}
 	}
@@ -367,7 +452,12 @@ func (v SparseBigDecimals) validateContents(errs *smithy.ValidationErrors, prefi
 
 // Validate checks the constraints of SparseBigIntegers.
 func (v SparseBigIntegers) Validate() error {
-	var errs smithy.ValidationErrors
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of SparseBigIntegers using opts.
+func (v SparseBigIntegers) ValidateWith(opts *smithy.Options) error {
+	errs := smithy.NewValidationErrors(opts)
 	v.validateContents(&errs, "")
 	return errs.Err()
 }
@@ -378,10 +468,10 @@ func (v SparseBigIntegers) validateContents(errs *smithy.ValidationErrors, prefi
 		path := fmt.Sprintf("%s[%d]", prefix, i)
 		if elem != nil {
 			if bigIntLess(elem, "-123456789012345678901234567890") {
-				errs.Add(path, "must be greater than or equal to -123456789012345678901234567890")
+				errs.Add(path, "number.minimum", "must be greater than or equal to -123456789012345678901234567890", map[string]any{"min": "-123456789012345678901234567890"})
 			}
 			if bigIntGreater(elem, "123456789012345678901234567890") {
-				errs.Add(path, "must be less than or equal to 123456789012345678901234567890")
+				errs.Add(path, "number.maximum", "must be less than or equal to 123456789012345678901234567890", map[string]any{"max": "123456789012345678901234567890"})
 			}
 		}
 	}
@@ -389,19 +479,29 @@ func (v SparseBigIntegers) validateContents(errs *smithy.ValidationErrors, prefi
 
 // Validate checks the constraints of Square.
 func (v *Square) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of Square using opts.
+func (v *Square) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.Side == nil {
-		errs.Add("side", "is required")
+		errs.Add("side", "required", "is required", nil)
 	}
 	return errs.Err()
 }
 
 // Validate checks the constraints of Tags.
 func (v Tags) Validate() error {
-	var errs smithy.ValidationErrors
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of Tags using opts.
+func (v Tags) ValidateWith(opts *smithy.Options) error {
+	errs := smithy.NewValidationErrors(opts)
 	v.validateContents(&errs, "")
 	return errs.Err()
 }
@@ -410,110 +510,120 @@ func (v Tags) validateContents(errs *smithy.ValidationErrors, prefix string) {
 	for i := range v {
 		elem := v[i]
 		path := fmt.Sprintf("%s[%d]", prefix, i)
-		if utf8.RuneCountInString(elem) < 1 {
-			errs.Add(path, "must be at least 1 character")
+		if n := utf8.RuneCountInString(elem); n < 1 {
+			errs.Add(path, "string.minLength", "must be at least 1 character", map[string]any{"min": 1, "actual": n})
 		}
-		if utf8.RuneCountInString(elem) > 8 {
-			errs.Add(path, "must be at most 8 characters")
+		if n := utf8.RuneCountInString(elem); n > 8 {
+			errs.Add(path, "string.maxLength", "must be at most 8 characters", map[string]any{"max": 8, "actual": n})
 		}
 		if !pattern1.MatchString(elem) {
-			errs.Add(path, "must match pattern `^[a-z0-9-]+$`")
+			errs.Add(path, "string.pattern", "must match pattern `^[a-z0-9-]+$`", map[string]any{"pattern": "^[a-z0-9-]+$"})
 		}
 	}
 }
 
 // Validate checks the constraints of Thing.
 func (v *Thing) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of Thing using opts.
+func (v *Thing) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.Id == nil {
-		errs.Add("id", "is required")
+		errs.Add("id", "required", "is required", nil)
 	} else {
-		if utf8.RuneCountInString(*v.Id) < 2 {
-			errs.Add("id", "must be at least 2 characters")
+		if n := utf8.RuneCountInString(*v.Id); n < 2 {
+			errs.Add("id", "string.minLength", "must be at least 2 characters", map[string]any{"min": 2, "actual": n})
 		}
-		if utf8.RuneCountInString(*v.Id) > 16 {
-			errs.Add("id", "must be at most 16 characters")
+		if n := utf8.RuneCountInString(*v.Id); n > 16 {
+			errs.Add("id", "string.maxLength", "must be at most 16 characters", map[string]any{"max": 16, "actual": n})
 		}
 		if !pattern0.MatchString(*v.Id) {
-			errs.Add("id", "must match pattern `^[a-z]+$`")
+			errs.Add("id", "string.pattern", "must match pattern `^[a-z]+$`", map[string]any{"pattern": "^[a-z]+$"})
 		}
 	}
 	if v.Title == nil {
-		errs.Add("title", "is required")
+		errs.Add("title", "required", "is required", nil)
 	} else {
-		if utf8.RuneCountInString(*v.Title) < 1 {
-			errs.Add("title", "must be at least 1 character")
+		if n := utf8.RuneCountInString(*v.Title); n < 1 {
+			errs.Add("title", "string.minLength", "must be at least 1 character", map[string]any{"min": 1, "actual": n})
 		}
-		if utf8.RuneCountInString(*v.Title) > 64 {
-			errs.Add("title", "must be at most 64 characters")
+		if n := utf8.RuneCountInString(*v.Title); n > 64 {
+			errs.Add("title", "string.maxLength", "must be at most 64 characters", map[string]any{"max": 64, "actual": n})
 		}
 	}
 	if v.Percentage != nil {
 		if int64(*v.Percentage) < 1 {
-			errs.Add("percentage", "must be greater than or equal to 1")
+			errs.Add("percentage", "number.minimum", "must be greater than or equal to 1", map[string]any{"min": "1"})
 		}
 		if int64(*v.Percentage) > 100 {
-			errs.Add("percentage", "must be less than or equal to 100")
+			errs.Add("percentage", "number.maximum", "must be less than or equal to 100", map[string]any{"max": "100"})
 		}
 	}
 	if v.Tags != nil {
-		if len(v.Tags) < 1 {
-			errs.Add("tags", "must be at least 1 item")
+		if n := len(v.Tags); n < 1 {
+			errs.Add("tags", "list.minItems", "must be at least 1 item", map[string]any{"min": 1, "actual": n})
 		}
-		if len(v.Tags) > 4 {
-			errs.Add("tags", "must be at most 4 items")
+		if n := len(v.Tags); n > 4 {
+			errs.Add("tags", "list.maxItems", "must be at most 4 items", map[string]any{"max": 4, "actual": n})
 		}
 		v.Tags.validateContents(&errs, "tags")
 	}
 	if v.Scores != nil {
-		errs.AddNested("scores", v.Scores.Validate())
+		errs.AddNested("scores", v.Scores.ValidateWith(errs.Options()))
 	}
 	if v.Payload != nil {
-		if len(v.Payload) < 1 {
-			errs.Add("payload", "must be at least 1 byte")
+		if n := len(v.Payload); n < 1 {
+			errs.Add("payload", "blob.minLength", "must be at least 1 byte", map[string]any{"min": 1, "actual": n})
 		}
-		if len(v.Payload) > 4 {
-			errs.Add("payload", "must be at most 4 bytes")
+		if n := len(v.Payload); n > 4 {
+			errs.Add("payload", "blob.maxLength", "must be at most 4 bytes", map[string]any{"max": 4, "actual": n})
 		}
 	}
 	if v.Attributes != nil {
-		errs.AddNested("attributes", v.Attributes.Validate())
+		errs.AddNested("attributes", v.Attributes.ValidateWith(errs.Options()))
 	}
 	if v.Nested != nil {
-		errs.AddNested("nested", v.Nested.Validate())
+		errs.AddNested("nested", v.Nested.ValidateWith(errs.Options()))
 	}
 	if v.Kind == nil {
-		errs.Add("kind", "is required")
+		errs.Add("kind", "required", "is required", nil)
 	} else {
 		if !(*v.Kind).Valid() {
-			errs.Add("kind", "must be one of: widget, gadget")
+			errs.Add("kind", "enum.invalid", "must be one of: widget, gadget", map[string]any{"values": "widget, gadget"})
 		}
 	}
 	if v.Priority != nil {
 		if !(*v.Priority).Valid() {
-			errs.Add("priority", "must be one of: 1, 2")
+			errs.Add("priority", "enum.invalid", "must be one of: 1, 2", map[string]any{"values": "1, 2"})
 		}
 	}
 	if v.Size != nil {
 		if !pattern0.MatchString(string(*v.Size)) {
-			errs.Add("size", "must match pattern `^[a-z]+$`")
+			errs.Add("size", "string.pattern", "must match pattern `^[a-z]+$`", map[string]any{"pattern": "^[a-z]+$"})
 		}
 		if !(*v.Size).Valid() {
-			errs.Add("size", "must be one of: small, large")
+			errs.Add("size", "enum.invalid", "must be one of: small, large", map[string]any{"values": "small, large"})
 		}
 	}
 	if v.OptionalTags != nil {
-		errs.AddNested("optionalTags", v.OptionalTags.Validate())
+		errs.AddNested("optionalTags", v.OptionalTags.ValidateWith(errs.Options()))
 	}
 	return errs.Err()
 }
 
 // Validate checks the constraints of ThingIdList.
 func (v ThingIdList) Validate() error {
-	var errs smithy.ValidationErrors
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of ThingIdList using opts.
+func (v ThingIdList) ValidateWith(opts *smithy.Options) error {
+	errs := smithy.NewValidationErrors(opts)
 	v.validateContents(&errs, "")
 	return errs.Err()
 }
@@ -522,21 +632,26 @@ func (v ThingIdList) validateContents(errs *smithy.ValidationErrors, prefix stri
 	for i := range v {
 		elem := v[i]
 		path := fmt.Sprintf("%s[%d]", prefix, i)
-		if utf8.RuneCountInString(elem) < 2 {
-			errs.Add(path, "must be at least 2 characters")
+		if n := utf8.RuneCountInString(elem); n < 2 {
+			errs.Add(path, "string.minLength", "must be at least 2 characters", map[string]any{"min": 2, "actual": n})
 		}
-		if utf8.RuneCountInString(elem) > 16 {
-			errs.Add(path, "must be at most 16 characters")
+		if n := utf8.RuneCountInString(elem); n > 16 {
+			errs.Add(path, "string.maxLength", "must be at most 16 characters", map[string]any{"max": 16, "actual": n})
 		}
 		if !pattern0.MatchString(elem) {
-			errs.Add(path, "must match pattern `^[a-z]+$`")
+			errs.Add(path, "string.pattern", "must match pattern `^[a-z]+$`", map[string]any{"pattern": "^[a-z]+$"})
 		}
 	}
 }
 
 // Validate checks the constraints of ThingList.
 func (v ThingList) Validate() error {
-	var errs smithy.ValidationErrors
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of ThingList using opts.
+func (v ThingList) ValidateWith(opts *smithy.Options) error {
+	errs := smithy.NewValidationErrors(opts)
 	v.validateContents(&errs, "")
 	return errs.Err()
 }
@@ -545,13 +660,18 @@ func (v ThingList) validateContents(errs *smithy.ValidationErrors, prefix string
 	for i := range v {
 		elem := v[i]
 		path := fmt.Sprintf("%s[%d]", prefix, i)
-		errs.AddNested(path, elem.Validate())
+		errs.AddNested(path, elem.ValidateWith(errs.Options()))
 	}
 }
 
 // Validate checks the constraints of ThingMap.
 func (v ThingMap) Validate() error {
-	var errs smithy.ValidationErrors
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of ThingMap using opts.
+func (v ThingMap) ValidateWith(opts *smithy.Options) error {
+	errs := smithy.NewValidationErrors(opts)
 	v.validateContents(&errs, "")
 	return errs.Err()
 }
@@ -559,28 +679,33 @@ func (v ThingMap) Validate() error {
 func (v ThingMap) validateContents(errs *smithy.ValidationErrors, prefix string) {
 	for k, elem := range v {
 		path := fmt.Sprintf("%s[%v]", prefix, k)
-		errs.AddNested(path, elem.Validate())
+		errs.AddNested(path, elem.ValidateWith(errs.Options()))
 	}
 }
 
 // Validate checks the constraints of ThingNotFound.
 func (v *ThingNotFound) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of ThingNotFound using opts.
+func (v *ThingNotFound) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.Message == nil {
-		errs.Add("message", "is required")
+		errs.Add("message", "required", "is required", nil)
 	}
 	if v.ResourceId != nil {
-		if utf8.RuneCountInString(*v.ResourceId) < 2 {
-			errs.Add("resourceId", "must be at least 2 characters")
+		if n := utf8.RuneCountInString(*v.ResourceId); n < 2 {
+			errs.Add("resourceId", "string.minLength", "must be at least 2 characters", map[string]any{"min": 2, "actual": n})
 		}
-		if utf8.RuneCountInString(*v.ResourceId) > 16 {
-			errs.Add("resourceId", "must be at most 16 characters")
+		if n := utf8.RuneCountInString(*v.ResourceId); n > 16 {
+			errs.Add("resourceId", "string.maxLength", "must be at most 16 characters", map[string]any{"max": 16, "actual": n})
 		}
 		if !pattern0.MatchString(*v.ResourceId) {
-			errs.Add("resourceId", "must match pattern `^[a-z]+$`")
+			errs.Add("resourceId", "string.pattern", "must match pattern `^[a-z]+$`", map[string]any{"pattern": "^[a-z]+$"})
 		}
 	}
 	return errs.Err()
@@ -588,22 +713,32 @@ func (v *ThingNotFound) Validate() error {
 
 // Validate checks the constraints of ValidationErrorEntry.
 func (v *ValidationErrorEntry) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of ValidationErrorEntry using opts.
+func (v *ValidationErrorEntry) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.Path == nil {
-		errs.Add("path", "is required")
+		errs.Add("path", "required", "is required", nil)
 	}
 	if v.Message == nil {
-		errs.Add("message", "is required")
+		errs.Add("message", "required", "is required", nil)
 	}
 	return errs.Err()
 }
 
 // Validate checks the constraints of ValidationErrorList.
 func (v ValidationErrorList) Validate() error {
-	var errs smithy.ValidationErrors
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of ValidationErrorList using opts.
+func (v ValidationErrorList) ValidateWith(opts *smithy.Options) error {
+	errs := smithy.NewValidationErrors(opts)
 	v.validateContents(&errs, "")
 	return errs.Err()
 }
@@ -612,28 +747,38 @@ func (v ValidationErrorList) validateContents(errs *smithy.ValidationErrors, pre
 	for i := range v {
 		elem := v[i]
 		path := fmt.Sprintf("%s[%d]", prefix, i)
-		errs.AddNested(path, elem.Validate())
+		errs.AddNested(path, elem.ValidateWith(errs.Options()))
 	}
 }
 
 // Validate checks the constraints of ValidationFailure.
 func (v *ValidationFailure) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of ValidationFailure using opts.
+func (v *ValidationFailure) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	if v.Errors != nil {
-		errs.AddNested("errors", v.Errors.Validate())
+		errs.AddNested("errors", v.Errors.ValidateWith(errs.Options()))
 	}
 	return errs.Err()
 }
 
 // Validate checks the constraints of Unit.
 func (v *Unit) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of Unit using opts.
+func (v *Unit) ValidateWith(opts *smithy.Options) error {
 	if v == nil {
 		return nil
 	}
-	var errs smithy.ValidationErrors
+	errs := smithy.NewValidationErrors(opts)
 	return errs.Err()
 }
 

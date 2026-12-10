@@ -508,7 +508,7 @@ func allErrorText(err error) string {
 	switch e := err.(type) {
 	case smithy.ValidationErrors:
 		var b strings.Builder
-		for _, item := range e {
+		for _, item := range e.Errors {
 			b.WriteString(item.Error())
 			b.WriteByte('\n')
 		}

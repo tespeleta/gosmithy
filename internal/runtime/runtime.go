@@ -6,6 +6,7 @@ import (
 	"embed"
 	"fmt"
 	"io/fs"
+	"strings"
 )
 
 //go:embed templates/*.go
@@ -36,6 +37,9 @@ func FilesFor(protocol bool) (map[string][]byte, error) {
 			continue
 		}
 		if entry.Name() == "relaxed.go" {
+			continue
+		}
+		if strings.HasSuffix(entry.Name(), "_test.go") {
 			continue
 		}
 		data, err := fs.ReadFile(templates, "templates/"+entry.Name())

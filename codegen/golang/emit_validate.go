@@ -10,6 +10,24 @@ import (
 	"github.com/tespeleta/gosmithy/validation"
 )
 
+// Stable validation error codes.
+const (
+	codeRequired         = "required"
+	codeStringMinLength  = "string.minLength"
+	codeStringMaxLength  = "string.maxLength"
+	codeStringPattern    = "string.pattern"
+	codeBlobMinLength    = "blob.minLength"
+	codeBlobMaxLength    = "blob.maxLength"
+	codeListMinItems     = "list.minItems"
+	codeListMaxItems     = "list.maxItems"
+	codeListUniqueItems  = "list.uniqueItems"
+	codeMapMinProperties = "map.minProperties"
+	codeMapMaxProperties = "map.maxProperties"
+	codeNumberMinimum    = "number.minimum"
+	codeNumberMaximum    = "number.maximum"
+	codeEnumInvalid      = "enum.invalid"
+)
+
 func (g *generator) emitValidateFile() ([]byte, error) {
 	body := newFileWriter("types", "")
 	for _, shape := range g.shapes {
@@ -104,12 +122,19 @@ func (g *generator) emitStructValidator(w *fileWriter, shape *model.Shape) error
 	w.Line("// Validate checks the constraints of %s.", name)
 	w.Line("func (v *%s) Validate() error {", name)
 	w.In()
+	w.Line("return v.ValidateWith(nil)")
+	w.Out()
+	w.Line("}")
+	w.Line("")
+	w.Line("// ValidateWith checks the constraints of %s using opts.", name)
+	w.Line("func (v *%s) ValidateWith(opts *smithy.Options) error {", name)
+	w.In()
 	w.Line("if v == nil {")
 	w.In()
 	w.Line("return nil")
 	w.Out()
 	w.Line("}")
-	w.Line("var errs smithy.ValidationErrors")
+	w.Line("errs := smithy.NewValidationErrors(opts)")
 	for _, member := range shape.Members {
 		if err := g.emitMemberValidation(w, shape, member); err != nil {
 			return err
@@ -151,14 +176,14 @@ func (g *generator) emitMemberValidation(w *fileWriter, container *model.Shape, 
 		if !valueChecks {
 			w.Line("if %s {", missing)
 			w.In()
-			w.Line("errs.Add(%s, %s)", path, quoted("is required"))
+			w.Line("errs.Add(%s, %s, %s, nil)", path, quoted(codeRequired), quoted("is required"))
 			w.Out()
 			w.Line("}")
 			return nil
 		}
 		w.Line("if %s {", missing)
 		w.In()
-		w.Line("errs.Add(%s, %s)", path, quoted("is required"))
+		w.Line("errs.Add(%s, %s, %s, nil)", path, quoted(codeRequired), quoted("is required"))
 		w.Out()
 		w.Line("} else {")
 		w.In()
@@ -172,7 +197,7 @@ func (g *generator) emitMemberValidation(w *fileWriter, container *model.Shape, 
 		if hasNilPresence {
 			w.Line("if %s == nil {", field)
 			w.In()
-			w.Line("errs.Add(%s, %s)", path, quoted("is required"))
+			w.Line("errs.Add(%s, %s, %s, nil)", path, quoted(codeRequired), quoted("is required"))
 			w.Out()
 			w.Line("}")
 		}
@@ -187,7 +212,7 @@ func (g *generator) emitMemberValidation(w *fileWriter, container *model.Shape, 
 	case required && hasNilPresence:
 		w.Line("if %s == nil {", field)
 		w.In()
-		w.Line("errs.Add(%s, %s)", path, quoted("is required"))
+		w.Line("errs.Add(%s, %s, %s, nil)", path, quoted(codeRequired), quoted("is required"))
 		w.Out()
 		w.Line("} else {")
 	case required:
@@ -264,7 +289,7 @@ func (g *generator) emitMemberValue(w *fileWriter, member, target *model.Shape, 
 			w.Line("%s.validateContents(&errs, %s)", expr, path)
 			return nil
 		}
-		w.Line("errs.AddNested(%s, %s.Validate())", path, expr)
+		w.Line("errs.AddNested(%s, %s.ValidateWith(errs.Options()))", path, expr)
 		return nil
 	case model.TypeStructure:
 		if !g.hasGeneratedValidator(target) {
@@ -272,7 +297,7 @@ func (g *generator) emitMemberValue(w *fileWriter, member, target *model.Shape, 
 				"Member `%s` targets `%s`, which has no generated validator", member.ID, target.ID)
 			return nil
 		}
-		w.Line("errs.AddNested(%s, %s.Validate())", path, expr)
+		w.Line("errs.AddNested(%s, %s.ValidateWith(errs.Options()))", path, expr)
 		return nil
 	case model.TypeUnion:
 		// Unions expose no Validate method; requiredness is checked
@@ -304,7 +329,14 @@ func (g *generator) emitCollectionValidator(w *fileWriter, shape *model.Shape) e
 	w.Line("// Validate checks the constraints of %s.", name)
 	w.Line("func (v %s) Validate() error {", name)
 	w.In()
-	w.Line("var errs smithy.ValidationErrors")
+	w.Line("return v.ValidateWith(nil)")
+	w.Out()
+	w.Line("}")
+	w.Line("")
+	w.Line("// ValidateWith checks the constraints of %s using opts.", name)
+	w.Line("func (v %s) ValidateWith(opts *smithy.Options) error {", name)
+	w.In()
+	w.Line("errs := smithy.NewValidationErrors(opts)")
 	c := g.constraintsFor(nil, shape)
 	if err := g.emitConstraintChecks(w, shape, c, "v", quoted("")); err != nil {
 		return err
@@ -417,7 +449,7 @@ func (g *generator) emitElementValue(w *fileWriter, member, target *model.Shape,
 				"Element target `%s` has no generated validator", target.ID)
 			return nil
 		}
-		w.Line("errs.AddNested(%s, %s.Validate())", path, expr)
+		w.Line("errs.AddNested(%s, %s.ValidateWith(errs.Options()))", path, expr)
 		return nil
 	case model.TypeList, model.TypeSet, model.TypeMap:
 		if !g.hasGeneratedValidator(target) {
@@ -434,7 +466,7 @@ func (g *generator) emitElementValue(w *fileWriter, member, target *model.Shape,
 			w.Line("%s.validateContents(errs, %s)", expr, path)
 			return nil
 		}
-		w.Line("errs.AddNested(%s, %s.Validate())", path, expr)
+		w.Line("errs.AddNested(%s, %s.ValidateWith(errs.Options()))", path, expr)
 		return nil
 	case model.TypeUnion:
 		return nil
@@ -491,7 +523,9 @@ func (g *generator) emitEnumMembership(w *fileWriter, target *model.Shape, expr,
 	}
 	w.Line("if !%s.Valid() {", enumValueExpr(expr))
 	w.In()
-	w.Line("errs.Add(%s, %s)", pathExpr, quoted(enumMembershipMessage(g.enumValues(target))))
+	allowed := enumAllowedValues(g.enumValues(target))
+	w.Line("errs.Add(%s, %s, %s, map[string]any{\"values\": %s})",
+		pathExpr, quoted(codeEnumInvalid), quoted(enumMembershipMessage(allowed)), quoted(allowed))
 	w.Out()
 	w.Line("}")
 }
@@ -505,13 +539,44 @@ func enumValueExpr(expr string) string {
 	return expr
 }
 
-// enumMembershipMessage lists the allowed wire values for an enum or intEnum.
-func enumMembershipMessage(values []enumValue) string {
+// enumAllowedValues lists the allowed wire values for an enum or intEnum.
+func enumAllowedValues(values []enumValue) string {
 	allowed := make([]string, 0, len(values))
 	for _, value := range values {
 		allowed = append(allowed, value.value)
 	}
-	return "must be one of: " + strings.Join(allowed, ", ")
+	return strings.Join(allowed, ", ")
+}
+
+// enumMembershipMessage renders the default enum membership message.
+func enumMembershipMessage(allowed string) string {
+	return "must be one of: " + allowed
+}
+
+// lengthCodes returns the min and max error codes for a length constraint.
+func lengthCodes(target *model.Shape) (min, max string) {
+	switch target.Type {
+	case model.TypeString:
+		return codeStringMinLength, codeStringMaxLength
+	case model.TypeBlob:
+		return codeBlobMinLength, codeBlobMaxLength
+	case model.TypeList, model.TypeSet:
+		return codeListMinItems, codeListMaxItems
+	case model.TypeMap:
+		return codeMapMinProperties, codeMapMaxProperties
+	default:
+		return "", ""
+	}
+}
+
+// rangeParamValue returns the bound carried by a number range error.
+func rangeParamValue(target *model.Shape, bound *model.RangeBound) string {
+	switch target.Type {
+	case model.TypeBigInteger, model.TypeBigDecimal:
+		return bound.Text
+	default:
+		return formatRangeFloat(*bound.Value)
+	}
 }
 
 func (g *generator) emitConstraintChecks(w *fileWriter, target *model.Shape, c model.Constraints, expr, pathExpr string) error {
@@ -526,17 +591,20 @@ func (g *generator) emitConstraintChecks(w *fileWriter, target *model.Shape, c m
 			if target.Type == model.TypeString {
 				w.AddImport("unicode/utf8", "")
 			}
+			codeMin, codeMax := lengthCodes(target)
 			if c.LengthMin != nil {
-				w.Line("if %s < %d {", lengthExpr, *c.LengthMin)
+				w.Line("if n := %s; n < %d {", lengthExpr, *c.LengthMin)
 				w.In()
-				w.Line("errs.Add(%s, %s)", pathExpr, quoted(lengthMessage(true, *c.LengthMin, unit)))
+				w.Line("errs.Add(%s, %s, %s, map[string]any{\"min\": %d, \"actual\": n})",
+					pathExpr, quoted(codeMin), quoted(lengthMessage(true, *c.LengthMin, unit)), *c.LengthMin)
 				w.Out()
 				w.Line("}")
 			}
 			if c.LengthMax != nil {
-				w.Line("if %s > %d {", lengthExpr, *c.LengthMax)
+				w.Line("if n := %s; n > %d {", lengthExpr, *c.LengthMax)
 				w.In()
-				w.Line("errs.Add(%s, %s)", pathExpr, quoted(lengthMessage(false, *c.LengthMax, unit)))
+				w.Line("errs.Add(%s, %s, %s, map[string]any{\"max\": %d, \"actual\": n})",
+					pathExpr, quoted(codeMax), quoted(lengthMessage(false, *c.LengthMax, unit)), *c.LengthMax)
 				w.Out()
 				w.Line("}")
 			}
@@ -556,7 +624,8 @@ func (g *generator) emitConstraintChecks(w *fileWriter, target *model.Shape, c m
 		}
 		w.Line("if %s {", condition)
 		w.In()
-		w.Line("errs.Add(%s, %s)", pathExpr, quoted(rangeMessage(target, c.RangeMin, true)))
+		w.Line("errs.Add(%s, %s, %s, map[string]any{\"min\": %s})",
+			pathExpr, quoted(codeNumberMinimum), quoted(rangeMessage(target, c.RangeMin, true)), quoted(rangeParamValue(target, c.RangeMin)))
 		w.Out()
 		w.Line("}")
 	}
@@ -573,7 +642,8 @@ func (g *generator) emitConstraintChecks(w *fileWriter, target *model.Shape, c m
 		}
 		w.Line("if %s {", condition)
 		w.In()
-		w.Line("errs.Add(%s, %s)", pathExpr, quoted(rangeMessage(target, c.RangeMax, false)))
+		w.Line("errs.Add(%s, %s, %s, map[string]any{\"max\": %s})",
+			pathExpr, quoted(codeNumberMaximum), quoted(rangeMessage(target, c.RangeMax, false)), quoted(rangeParamValue(target, c.RangeMax)))
 		w.Out()
 		w.Line("}")
 	}
@@ -586,7 +656,8 @@ func (g *generator) emitConstraintChecks(w *fileWriter, target *model.Shape, c m
 		w.AddImport("regexp", "")
 		w.Line("if !%s.MatchString(%s) {", name, g.stringValueExpr(target, expr))
 		w.In()
-		w.Line("errs.Add(%s, %s)", pathExpr, quoted("must match pattern `"+*c.Pattern+"`"))
+		w.Line("errs.Add(%s, %s, %s, map[string]any{\"pattern\": %s})",
+			pathExpr, quoted(codeStringPattern), quoted("must match pattern `"+*c.Pattern+"`"), quoted(*c.Pattern))
 		w.Out()
 		w.Line("}")
 	}
@@ -600,7 +671,8 @@ func (g *generator) emitConstraintChecks(w *fileWriter, target *model.Shape, c m
 		w.In()
 		w.Line("if reflect.DeepEqual((%s)[i], (%s)[j]) {", expr, expr)
 		w.In()
-		w.Line("errs.Add(fmt.Sprintf(\"%%s[%%d]\", %s, i), %s)", pathExpr, quoted("must contain unique items"))
+		w.Line("errs.Add(fmt.Sprintf(\"%%s[%%d]\", %s, i), %s, %s, map[string]any{\"index\": i})",
+			pathExpr, quoted(codeListUniqueItems), quoted("must contain unique items"))
 		w.Line("break")
 		w.Out()
 		w.Line("}")
