@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/tespeleta/gosmithy/codegen/httpbinding"
 	"github.com/tespeleta/gosmithy/model"
-	"github.com/tespeleta/gosmithy/model/httpbinding"
 	"github.com/tespeleta/gosmithy/protocol/httpjson"
 	"github.com/tespeleta/gosmithy/validation"
 )

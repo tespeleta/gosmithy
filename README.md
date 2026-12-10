@@ -131,7 +131,7 @@ Smithy JSON AST (.json)┘          │
   applies traits, and freezes the semantic model.
 - [`validation`](validation) adds structural checks and returns source-located
   events.
-- [`model/httpbinding`](model/httpbinding) builds the HTTP binding index for a
+- [`codegen/httpbinding`](codegen/httpbinding) builds the HTTP binding index for a
   service.
 - [`codegen`](codegen) defines the generator contract and writes merged output.
 - [`codegen/golang`](codegen/golang) is the Go target.
@@ -598,8 +598,9 @@ and `-protocols=false` to omit the built-in wire protocol definitions. The
 `smithy.protocols#idx` trait used by 2.1 member indexes is always built in.
 
 `validate`, `model`, and `generate` assemble the embedded
-`gosmithy.protocols#httpJson` definition by default, so protocol models need no
-extra flag. `model -protocols=false` omits it. `generate` always targets
+`gosmithy.protocols#httpJson` definition and the optional `smithy.contracts`
+package by default, so protocol and contract models need no extra flag.
+`model -protocols=false` omits both. `generate` always targets
 `gosmithy.protocols#httpJson`; there is no protocol-selection flag.
 
 ## Packages
@@ -607,14 +608,16 @@ extra flag. `model -protocols=false` omits it. `generate` always targets
 ```text
 cmd/gosmithy/    CLI: parse, validate, model, generate, version, help
 codegen/         generator contract, registry, runner, conflict detection
+codegen/httpbinding/ HTTP binding index shared by generators
 codegen/golang/  Go target: naming, type mapping, types, validators, HTTP
+codegen/golang/runtime/smithy/ source for the generated internal/smithy package
 codegen/openapi/ OpenAPI 3.0.3 generator
 codegen/docs/    Markdown documentation generator
-internal/runtime/ source for the generated internal/smithy package
 idl/             tokenizer, AST, parser, JSON AST loader, fixture tests
-model/           semantic model, prelude, assembly, mixins, service closure
-model/httpbinding/ HTTP binding index
-protocol/httpjson/ embedded gosmithy.protocols#httpJson definition
+internal/smithydefs/ embedded Smithy packages (prelude, protocols, contracts, httpJson)
+internal/thirdparty/jmespath/ vendored JMESPath parser (Apache-2.0)
+model/           semantic model, assembly, mixins, service closure
+protocol/httpjson/ protocol trait IDs and definition accessor
 validation/      structural validators and events
 testdata/        fixture corpus, examples, and golden codegen output
 ```
@@ -719,6 +722,6 @@ The fixture corpus under `testdata/loader/` is derived from the upstream Smithy
 repository and is licensed under Apache-2.0. See
 [`testdata/NOTICE`](testdata/NOTICE) and [`testdata/LICENSE`](testdata/LICENSE).
 
-The embedded prelude in [`model/prelude.smithy`](model/prelude.smithy) is based
+The embedded prelude in [`internal/smithydefs/prelude.smithy`](internal/smithydefs/prelude.smithy) is based
 on the upstream prelude, with one gosmithy extension (`epoch-milliseconds` in
 `timestampFormat`), and is licensed under Apache-2.0.

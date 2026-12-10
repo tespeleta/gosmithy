@@ -1,12 +1,12 @@
-package runtime
+package golang
 
 import (
 	"bytes"
 	"testing"
 )
 
-func TestFiles(t *testing.T) {
-	files, err := Files()
+func TestRuntimeFiles(t *testing.T) {
+	files, err := runtimeFiles()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,8 +36,8 @@ func TestFiles(t *testing.T) {
 	}
 }
 
-func TestRelaxedFiles(t *testing.T) {
-	files, err := RelaxedFiles()
+func TestRelaxedRuntimeFiles(t *testing.T) {
+	files, err := relaxedRuntimeFiles()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,8 +52,8 @@ func TestRelaxedFiles(t *testing.T) {
 	}
 }
 
-func TestProtocolFiles(t *testing.T) {
-	files, err := FilesFor(true)
+func TestProtocolRuntimeFiles(t *testing.T) {
+	files, err := runtimeFilesFor(true)
 	if err != nil {
 		t.Fatal(err)
 	}

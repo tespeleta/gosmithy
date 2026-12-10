@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/tespeleta/gosmithy/internal/jmespath"
+	"github.com/tespeleta/gosmithy/internal/thirdparty/jmespath"
 	"github.com/tespeleta/gosmithy/model"
 	"github.com/tespeleta/gosmithy/validation"
 )

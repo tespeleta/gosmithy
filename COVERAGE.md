@@ -889,7 +889,7 @@ handling.
 
 The implementation targets the project's `gosmithy.protocols#httpJson`
 protocol, not an AWS protocol. The binding index lives in
-`model/httpbinding`, but it is invoked by the Go generator; the standalone
+`codegen/httpbinding`, but it is invoked by the Go generator; the standalone
 `gosmithy validate` command does not run it.
 
 - [x] **`http` trait**
@@ -1103,7 +1103,7 @@ codegen. Selector strings in traits such as `@trait(selector: ...)` and
   - [x] Trait conflicts (`Model.Conflict`).
   - [x] Metadata conflicts (`Model.MetadataConflict`).
   - [x] Unresolvable syntactic shape IDs (`SyntacticShapeIdTarget`).
-  - [x] HTTP binding errors from `model/httpbinding` (missing/invalid `@http`,
+  - [x] HTTP binding errors from `codegen/httpbinding` (missing/invalid `@http`,
         invalid URI/label/target/payload/response code/error, duplicate
         bindings, route conflicts).
   - [x] **Partial:** the HTTP binding index runs during `generate`, not during
@@ -1428,7 +1428,7 @@ package, like the protocol definitions. `@contracts` is not implemented.
   - [x] Conditions appear in OpenAPI as `x-gosmithy-conditions` and in
         generated Markdown.
   - [x] Expressions are parsed with the vendored JMESPath parser
-        (`internal/jmespath`, Apache-2.0).
+        (`internal/thirdparty/jmespath`, Apache-2.0).
   - [x] Community-only syntax (arithmetic, root, `let`/variables) and unknown
         functions are rejected.
   - [x] Supported subset: `@`, field access, string/number/boolean/null
@@ -1602,7 +1602,7 @@ project includes what the generator can emit.
       index is the source for paths, parameters, bodies, and errors.
 - [x] `info` from service name/title, `@title`, service version, and
       `@documentation`.
-- [x] Paths from `@http(method, uri, code)` via `model/httpbinding`.
+- [x] Paths from `@http(method, uri, code)` via `codegen/httpbinding`.
 - [x] Path, query, query-params, and header parameters.
 - [x] Request bodies from unbound members and `@httpPayload`.
 - [x] Success responses from unbound output members and `@httpPayload`.
@@ -1733,17 +1733,17 @@ These are the suites that back the claims above:
   cover golden output, route conflicts, binding codecs, client/server round
   trips, modeled/unknown errors, validation, body limits, empty operations,
   options, and hand-written wire contracts.
-- **HTTP binding index:** [model/httpbinding/httpbinding_test.go](model/httpbinding/httpbinding_test.go)
-  and [model/httpbinding/binding_dangers_test.go](model/httpbinding/binding_dangers_test.go).
+- **HTTP binding index:** [codegen/httpbinding/httpbinding_test.go](codegen/httpbinding/httpbinding_test.go)
+  and [codegen/httpbinding/binding_dangers_test.go](codegen/httpbinding/binding_dangers_test.go).
 - **Runner/registry:** [codegen/runner_test.go](codegen/runner_test.go) and
   [codegen/registry_test.go](codegen/registry_test.go).
 - **CLI:** [cmd/gosmithy/main_test.go](cmd/gosmithy/main_test.go) and
   [cmd/gosmithy/generate_test.go](cmd/gosmithy/generate_test.go), including
   compilation of a generated HTTP module, OpenAPI/docs-only runs, and combined
   Go+OpenAPI+docs output.
-- **Runtime/protocol definitions:** [internal/runtime/runtime_test.go](internal/runtime/runtime_test.go)
+- **Runtime/protocol definitions:** [codegen/golang/runtime_files_test.go](codegen/golang/runtime_files_test.go)
   and [protocol/httpjson/httpjson_test.go](protocol/httpjson/httpjson_test.go).
-- **JMESPath parser:** [internal/jmespath/standard_test.go](internal/jmespath/standard_test.go)
+- **JMESPath parser:** [internal/thirdparty/jmespath/standard_test.go](internal/thirdparty/jmespath/standard_test.go)
   runs the shared Smithy compliance suite for syntax and covers the
   community-syntax gate.
 - **Conditions:** [model/contracts_test.go](model/contracts_test.go),

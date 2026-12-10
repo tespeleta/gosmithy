@@ -97,21 +97,3 @@ func TestDefinitionHasRelaxedInput(t *testing.T) {
 		t.Error("relaxed-input enabled member has no default")
 	}
 }
-
-func TestSelect(t *testing.T) {
-	for _, name := range []string{TraitID, "httpJson"} {
-		protocol, file, err := Select(name)
-		if err != nil {
-			t.Fatalf("Select(%q): %v", name, err)
-		}
-		if protocol.ID != ID {
-			t.Errorf("Select(%q).ID = %s, want %s", name, protocol.ID, ID)
-		}
-		if file == nil {
-			t.Errorf("Select(%q) returned a nil definition", name)
-		}
-	}
-	if _, _, err := Select("awsJson1_1"); err == nil {
-		t.Fatal("Select accepted an unknown protocol")
-	}
-}
