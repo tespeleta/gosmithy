@@ -276,6 +276,22 @@ func (b *builder) applyShapeAnnotations(schema *Schema, shape *model.Shape) {
 	if docs := b.externalDocs(shape); docs != nil {
 		schema.ExternalDocs = docs
 	}
+	if conditions := conditionEntries(shape.Conditions()); len(conditions) > 0 {
+		schema.Conditions = conditions
+	}
+}
+
+// conditionEntries converts model conditions into their OpenAPI extension form.
+func conditionEntries(conditions []model.Condition) []Condition {
+	out := make([]Condition, 0, len(conditions))
+	for _, condition := range conditions {
+		out = append(out, Condition{
+			Name:          condition.Name,
+			Expression:    condition.Expression,
+			Documentation: condition.Documentation,
+		})
+	}
+	return out
 }
 
 func (b *builder) memberOverlay(member, target *model.Shape) *Schema {
@@ -327,6 +343,10 @@ func (b *builder) memberOverlay(member, target *model.Shape) *Schema {
 		}
 	}
 	if b.applyMemberConstraints(overlay, member, target) {
+		changed = true
+	}
+	if conditions := conditionEntries(member.Conditions()); len(conditions) > 0 {
+		overlay.Conditions = conditions
 		changed = true
 	}
 	if !changed {
@@ -447,6 +467,7 @@ func cloneSchema(schema *Schema) *Schema {
 	}
 	out.Required = append([]string(nil), schema.Required...)
 	out.Enum = append([]interface{}(nil), schema.Enum...)
+	out.Conditions = append([]Condition(nil), schema.Conditions...)
 	out.OneOf = append([]*Schema(nil), schema.OneOf...)
 	out.AllOf = append([]*Schema(nil), schema.AllOf...)
 	return &out
@@ -507,6 +528,9 @@ func mergeSchema(dst, src *Schema) {
 	}
 	if src.Pattern != "" {
 		dst.Pattern = src.Pattern
+	}
+	if len(src.Conditions) > 0 {
+		dst.Conditions = src.Conditions
 	}
 }
 

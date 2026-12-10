@@ -129,6 +129,13 @@ type Components struct {
 	Schemas map[string]*Schema `json:"schemas"`
 }
 
+// Condition is one smithy.contracts condition exposed as an extension.
+type Condition struct {
+	Name          string `json:"name"`
+	Expression    string `json:"expression"`
+	Documentation string `json:"documentation,omitempty"`
+}
+
 // Schema is the OpenAPI 3.0 schema subset produced by gosmithy.
 type Schema struct {
 	Ref                  string             `json:"$ref,omitempty"`
@@ -165,4 +172,5 @@ type Schema struct {
 	MinProperties        *int               `json:"minProperties,omitempty"`
 	MaxProperties        *int               `json:"maxProperties,omitempty"`
 	Pattern              string             `json:"pattern,omitempty"`
+	Conditions           []Condition        `json:"x-gosmithy-conditions,omitempty"`
 }

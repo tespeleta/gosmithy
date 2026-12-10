@@ -439,7 +439,7 @@ func (b *builder) requestBody(binding *httpbinding.Binding, examples []operation
 	if len(binding.Input.Body) == 0 {
 		return nil
 	}
-	mediaType := &MediaType{Schema: b.bodySchema(binding.Input.Body)}
+	mediaType := &MediaType{Schema: b.messageBodySchema(binding, true)}
 	if values := b.bodyExamples(binding.Input.Body, model.ShapeID{}, examples, func(example operationExample) *model.Node {
 		return example.Input
 	}); len(values) > 0 {
@@ -458,6 +458,29 @@ func (b *builder) requestBody(binding *httpbinding.Binding, examples []operation
 			"application/json": mediaType,
 		},
 	}
+}
+
+// messageBodySchema builds an inlined body schema and carries the conditions of
+// the enclosing input or output shape.
+func (b *builder) messageBodySchema(binding *httpbinding.Binding, input bool) *Schema {
+	members := binding.Output.Body
+	messageID := model.ShapeID{}
+	if input {
+		members = binding.Input.Body
+	}
+	if op, ok := b.model.Shape(binding.Operation); ok {
+		messageID = op.Output
+		if input {
+			messageID = op.Input
+		}
+	}
+	schema := b.bodySchema(members)
+	if message, ok := b.model.Shape(messageID); ok {
+		if conditions := conditionEntries(message.Conditions()); len(conditions) > 0 {
+			schema.Conditions = conditions
+		}
+	}
+	return schema
 }
 
 func (b *builder) bodySchema(members []model.ShapeID) *Schema {
@@ -501,7 +524,7 @@ func (b *builder) responses(binding *httpbinding.Binding, examples []operationEx
 			}
 		}
 	} else if len(binding.Output.Body) > 0 {
-		mediaType := &MediaType{Schema: b.bodySchema(binding.Output.Body)}
+		mediaType := &MediaType{Schema: b.messageBodySchema(binding, false)}
 		if len(successExamples) > 0 {
 			mediaType.Examples = successExamples
 		}

@@ -1416,6 +1416,39 @@ codegen. Selector strings in traits such as `@trait(selector: ...)` and
 
 ---
 
+## 21. Contract traits
+
+`smithy.contracts#conditions` is assembled by the CLI as an optional built-in
+package, like the protocol definitions. `@contracts` is not implemented.
+
+- [x] **`conditions` trait**
+  - [x] Built-in `smithy.contracts` definition is assembled by validate,
+        generate, and model (with `-protocols`, which gates both packages).
+  - [x] `Shape.Conditions()` exposes name, expression, and documentation.
+  - [x] Conditions appear in OpenAPI as `x-gosmithy-conditions` and in
+        generated Markdown.
+  - [x] Expressions are parsed with the vendored JMESPath parser
+        (`internal/jmespath`, Apache-2.0).
+  - [x] Community-only syntax (arithmetic, root, `let`/variables) and unknown
+        functions are rejected.
+  - [x] Supported subset: `@`, field access, string/number/boolean/null
+        literals, comparisons, `&&`, `||`, `!`, parentheses, `length`,
+        `contains`, `starts_with`, and `ends_with`.
+  - [x] Expressions are type-checked against the shape: the result must be
+        boolean, fields must exist, and comparators must have compatible types.
+  - [x] Union and document values are rejected in conditions.
+  - [x] `ValidateConditions()` reports `condition.<Name>` with the condition
+        documentation as the default message.
+  - [x] Server-side operation inputs call `ValidateConditions()` by default;
+        `--opt enforceContracts=false` opts out.
+  - [ ] Conditions on members and on shapes without a generated Go type (plain
+        strings, numbers, booleans, timestamps, blobs) fail generation instead
+        of being compiled into a value validator.
+  - [ ] JMESPath filters, projections, slices, pipes, multi-select, expression
+        references, `has`, and functions outside the supported subset.
+  - [ ] `@contracts` for operation calls.
+  - [ ] `@examples` versus `@conditions` checking.
+
 ## Smithy 2.1 additions
 
 Smithy 2.1 is not a separate specification page in the 2.0 documentation, but
@@ -1710,6 +1743,13 @@ These are the suites that back the claims above:
   Go+OpenAPI+docs output.
 - **Runtime/protocol definitions:** [internal/runtime/runtime_test.go](internal/runtime/runtime_test.go)
   and [protocol/httpjson/httpjson_test.go](protocol/httpjson/httpjson_test.go).
+- **JMESPath parser:** [internal/jmespath/standard_test.go](internal/jmespath/standard_test.go)
+  runs the shared Smithy compliance suite for syntax and covers the
+  community-syntax gate.
+- **Conditions:** [model/contracts_test.go](model/contracts_test.go),
+  [codegen/golang/conditions_test.go](codegen/golang/conditions_test.go),
+  [codegen/openapi/conditions_test.go](codegen/openapi/conditions_test.go), and
+  [codegen/docs/conditions_test.go](codegen/docs/conditions_test.go).
 - [ ] Differential testing against the Java Smithy implementation.
 - [ ] The separate Smithy HTTP protocol compliance-test suite.
 - [ ] Selector, validator-framework, streaming, XML, and endpoint test suites.

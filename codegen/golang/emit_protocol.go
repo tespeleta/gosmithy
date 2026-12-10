@@ -1278,6 +1278,14 @@ func (g *generator) emitServerOperation(w *fileWriter, bundle *httpbinding.Bindi
 	w.Line("return")
 	w.Out()
 	w.Line("}")
+	if input != nil && g.enforceContracts && len(input.Conditions()) > 0 {
+		w.Line("if err := input.ValidateConditions(); err != nil {")
+		w.In()
+		w.Line("writeValidationProtocolError(w, err)")
+		w.Line("return")
+		w.Out()
+		w.Line("}")
+	}
 	w.Line("output, err := s.service.%s(r.Context(), input)", name)
 	w.Line("if err != nil {")
 	w.In()

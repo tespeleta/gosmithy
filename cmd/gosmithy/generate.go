@@ -161,7 +161,7 @@ func runGenerate(args []string) error {
 
 	// Built-in protocol definitions are always assembled so @httpJson resolves
 	// even for model-only generation.
-	files, err = appendBuiltinProtocols(files)
+	files, err = appendBuiltinDefinitions(files)
 	if err != nil {
 		return err
 	}

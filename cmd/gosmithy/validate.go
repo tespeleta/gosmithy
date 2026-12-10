@@ -47,7 +47,7 @@ func runValidate(args []string) error {
 	if err != nil {
 		return err
 	}
-	files, err = appendBuiltinProtocols(files)
+	files, err = appendBuiltinDefinitions(files)
 	if err != nil {
 		return err
 	}

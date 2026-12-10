@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/tespeleta/gosmithy/idl"
+	"github.com/tespeleta/gosmithy/model"
 	"github.com/tespeleta/gosmithy/protocol/httpjson"
 )
 
@@ -124,6 +125,24 @@ func appendBuiltinProtocols(files []*idl.File) ([]*idl.File, error) {
 		return nil, err
 	}
 	return append(files, definition), nil
+}
+
+// appendBuiltinContracts adds the smithy.contracts traits compiled into gosmithy.
+func appendBuiltinContracts(files []*idl.File) ([]*idl.File, error) {
+	definition, err := model.ParseContracts()
+	if err != nil {
+		return nil, err
+	}
+	return append(files, definition), nil
+}
+
+// appendBuiltinDefinitions adds every optional Smithy package compiled into gosmithy.
+func appendBuiltinDefinitions(files []*idl.File) ([]*idl.File, error) {
+	files, err := appendBuiltinProtocols(files)
+	if err != nil {
+		return nil, err
+	}
+	return appendBuiltinContracts(files)
 }
 
 func parseFiles(paths []string) ([]*idl.File, error) {

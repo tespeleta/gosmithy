@@ -47,6 +47,19 @@ func (g *generator) emitValidateFile() ([]byte, error) {
 		}
 	}
 
+	if err := g.emitConditions(body); err != nil {
+		return nil, err
+	}
+	if g.needsMapContains {
+		body.Line("")
+		body.Line("func conditionMapContains[M ~map[K]V, K comparable, V any](m M, key K) bool {")
+		body.In()
+		body.Line("_, ok := m[key]")
+		body.Line("return ok")
+		body.Out()
+		body.Line("}")
+	}
+
 	if g.needsBigIntRange {
 		body.AddImport("math/big", "")
 		body.Line("")

@@ -122,8 +122,16 @@ type generator struct {
 	// that require package-level comparison helpers.
 	needsBigIntRange     bool
 	needsBigDecimalRange bool
+	// needsMapContains records that a condition uses contains() on a map.
+	needsMapContains bool
 
 	useOptionals bool
+
+	// enforceContracts calls ValidateConditions for operation inputs.
+	enforceContracts bool
+
+	// closure is the service closure used for conditions coverage checks.
+	closure []model.ShapeID
 
 	// goMod reports whether the base generator writes go.mod. Most projects
 	// generate into an existing module, so this is opt-in.
@@ -160,6 +168,7 @@ func (g *generator) Generate(ctx context.Context, req *codegen.Request) (*codege
 	g.m = req.Model
 	g.service = service
 	g.useOptionals = true
+	g.enforceContracts = true
 	if raw, ok := req.Options["useOptionals"]; ok {
 		value, err := strconv.ParseBool(raw)
 		if err != nil {
@@ -173,6 +182,13 @@ func (g *generator) Generate(ctx context.Context, req *codegen.Request) (*codege
 			return nil, fmt.Errorf("golang: invalid goMod value %q", raw)
 		}
 		g.goMod = value
+	}
+	if raw, ok := req.Options["enforceContracts"]; ok {
+		value, err := strconv.ParseBool(raw)
+		if err != nil {
+			return nil, fmt.Errorf("golang: invalid enforceContracts value %q", raw)
+		}
+		g.enforceContracts = value
 	}
 	emitBase := g.emitBase()
 	emitProtocolRuntime := g.emitProtocolRuntime()
@@ -196,6 +212,7 @@ func (g *generator) Generate(ctx context.Context, req *codegen.Request) (*codege
 	if !ok {
 		return nil, fmt.Errorf("golang: cannot compute the closure of service `%s`", service.ID)
 	}
+	g.closure = closure
 	g.selectShapes(closure)
 	g.buildTypeNames()
 	g.buildFieldNames()
@@ -427,7 +444,7 @@ func (g *generator) checkOptions() {
 	}
 	sort.Strings(keys)
 	for _, key := range keys {
-		if key != "module" && key != "useOptionals" && key != "goMod" {
+		if key != "module" && key != "useOptionals" && key != "goMod" && key != "enforceContracts" {
 			g.diagnostic(validation.Warning, idl.SourceLocation{}, "unknown Go generator option %q", key)
 		}
 	}

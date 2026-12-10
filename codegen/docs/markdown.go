@@ -232,6 +232,7 @@ func renderSchema(b *strings.Builder, name string, schema *openapi.Schema) {
 		b.WriteString(schema.Description)
 		b.WriteString("\n\n")
 	}
+	renderConditions(b, schema.Conditions)
 	fmt.Fprintf(b, "**Type:** %s\n\n", schemaType(schema))
 	if schema.ExternalDocs != nil {
 		fmt.Fprintf(b, "**External documentation:** %s\n\n", externalDocsLink(schema.ExternalDocs))
@@ -301,6 +302,7 @@ func renderSchema(b *strings.Builder, name string, schema *openapi.Schema) {
 			if property.Since != "" {
 				description = joinNotes(description, "Since "+property.Since)
 			}
+			description = joinNotes(description, conditionNotes(property.Conditions))
 			isRequired := "no"
 			if required[propertyName] {
 				isRequired = "yes"
@@ -312,11 +314,44 @@ func renderSchema(b *strings.Builder, name string, schema *openapi.Schema) {
 	}
 }
 
+// renderConditions renders the x-gosmithy-conditions entries.
+func renderConditions(b *strings.Builder, conditions []openapi.Condition) {
+	if len(conditions) == 0 {
+		return
+	}
+	b.WriteString("**Conditions:**\n\n")
+	for _, condition := range conditions {
+		fmt.Fprintf(b, "- `%s`: `%s`", condition.Name, condition.Expression)
+		if condition.Documentation != "" {
+			fmt.Fprintf(b, " — %s", mdText(condition.Documentation))
+		}
+		b.WriteString("\n")
+	}
+	b.WriteString("\n")
+}
+
+// conditionNotes renders conditions for a table cell.
+func conditionNotes(conditions []openapi.Condition) string {
+	if len(conditions) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(conditions))
+	for _, condition := range conditions {
+		text := "`" + condition.Name + "` (`" + condition.Expression + "`)"
+		if condition.Documentation != "" {
+			text += " — " + condition.Documentation
+		}
+		parts = append(parts, text)
+	}
+	return "Conditions: " + strings.Join(parts, "; ")
+}
+
 func renderSchemaObject(b *strings.Builder, schema *openapi.Schema) {
 	if schema == nil {
 		return
 	}
 	fmt.Fprintf(b, "**Schema:** %s\n\n", schemaType(schema))
+	renderConditions(b, schema.Conditions)
 	if len(schema.Properties) == 0 || schema.Ref != "" {
 		return
 	}
@@ -330,7 +365,7 @@ func renderSchemaObject(b *strings.Builder, schema *openapi.Schema) {
 			isRequired = "yes"
 		}
 		fmt.Fprintf(b, "| `%s` | %s | %s | %s | %s |\n",
-			name, schemaType(property), isRequired, mdCell(property.Description), schemaConstraints(property))
+			name, schemaType(property), isRequired, mdCell(joinNotes(property.Description, conditionNotes(property.Conditions))), schemaConstraints(property))
 	}
 	b.WriteString("\n")
 }

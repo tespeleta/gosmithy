@@ -109,6 +109,7 @@ var (
 	TraitRange           = MustShapeID("smithy.api#range")
 	TraitPattern         = MustShapeID("smithy.api#pattern")
 	TraitUniqueItems     = MustShapeID("smithy.api#uniqueItems")
+	TraitConditions      = MustShapeID("smithy.contracts#conditions")
 	TraitBox             = MustShapeID("smithy.api#box")
 	TraitClientOptional  = MustShapeID("smithy.api#clientOptional")
 	TraitAddedDefault    = MustShapeID("smithy.api#addedDefault")
@@ -352,6 +353,33 @@ func (s *Shape) ErrorType() (string, bool) {
 		return "", false
 	}
 	return t.Value.AsString()
+}
+
+// Condition is one smithy.contracts#conditions entry.
+type Condition struct {
+	Name          string
+	Expression    string
+	Documentation string
+}
+
+// Conditions returns the smithy.contracts#conditions entries sorted by name.
+func (s *Shape) Conditions() []Condition {
+	t, ok := s.GetTrait(TraitConditions)
+	if !ok || t.Value.Kind != NodeObject {
+		return nil
+	}
+	out := make([]Condition, 0, len(t.Value.Obj))
+	for _, entry := range t.Value.Obj {
+		if entry.Value.Kind != NodeObject {
+			continue
+		}
+		condition := Condition{Name: entry.Key}
+		condition.Expression, _ = entry.Value.GetString("expression")
+		condition.Documentation, _ = entry.Value.GetString("documentation")
+		out = append(out, condition)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
 }
 
 // Required reports whether the shape has @required.

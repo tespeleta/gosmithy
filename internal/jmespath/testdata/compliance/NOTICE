@@ -1,0 +1,11 @@
+The JSON files in this directory are copied from the Smithy project's
+smithy-jmespath-tests module, the shared JMESPath compliance suite:
+
+  https://github.com/smithy-lang/smithy/tree/main/smithy-jmespath-tests
+
+benchmarks.json and custom_functions.json are intentionally not copied.
+
+Copyright 2019 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+
+Licensed under the Apache License, Version 2.0. See ../../LICENSE and
+../../NOTICE for the license and attribution of the vendored parser.

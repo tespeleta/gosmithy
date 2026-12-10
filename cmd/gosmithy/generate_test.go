@@ -640,3 +640,79 @@ func TestGenerateOmitsGeneratorSelectsAll(t *testing.T) {
 	}
 	runGoCommand(t, out, "build", "./...")
 }
+
+func writeConditionsModel(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "conditions.smithy")
+	src := `$version: "2.0"
+namespace tdd
+
+use smithy.contracts#conditions
+
+service S { operations: [Op] }
+
+operation Op { input: In }
+
+@conditions({
+    HasLabel: {
+        documentation: "A label is required"
+        expression: "label != ''"
+    }
+})
+structure In {
+    label: String
+}
+`
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestValidateConditionsModel(t *testing.T) {
+	output, err := captureStdout(t, func() error {
+		return run([]string{"validate", writeConditionsModel(t)})
+	})
+	if err != nil {
+		t.Fatalf("validate conditions model: %v", err)
+	}
+	if output != "" {
+		t.Errorf("validate output = %q, want none", output)
+	}
+}
+
+func TestGenerateConditions(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "gen")
+	output, err := captureStdout(t, func() error {
+		return run([]string{
+			"generate",
+			"--service", "tdd#S",
+			"--generator", "go:model",
+			"--goMod",
+			"--module", "example.com/contract",
+			"--opt", "enforceContracts=false",
+			"--out", out,
+			writeConditionsModel(t),
+		})
+	})
+	if err != nil {
+		t.Fatalf("generate: %v", err)
+	}
+	if strings.Contains(output, "unknown Go generator option") {
+		t.Errorf("output = %q, want no unknown-option warning", output)
+	}
+	data, err := os.ReadFile(filepath.Join(out, "types", "validate.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"func (v *In) ValidateConditions() error {",
+		`"condition.HasLabel"`,
+		`"A label is required"`,
+	} {
+		if !strings.Contains(string(data), want) {
+			t.Errorf("types/validate.go does not contain %q", want)
+		}
+	}
+}
