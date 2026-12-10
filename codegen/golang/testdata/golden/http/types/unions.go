@@ -2,8 +2,14 @@
 
 package types
 
+import (
+	"example.com/http/internal/smithy"
+)
+
 type ThingChoice interface {
 	isThingChoice()
+	Validate() error
+	ValidateWith(*smithy.Options) error
 }
 
 type ThingChoiceThing struct {

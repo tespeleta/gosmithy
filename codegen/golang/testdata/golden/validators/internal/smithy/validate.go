@@ -28,6 +28,8 @@ type ValidationError struct {
 	Params map[string]any
 	// Message describes the failed constraint.
 	Message string
+	// wirePath is Path with @jsonName names; it is empty for manually built errors.
+	wirePath string
 }
 
 // Error implements error.
@@ -38,10 +40,15 @@ func (e ValidationError) Error() string {
 	return e.Path + ": " + e.Message
 }
 
-// JSONPointer returns Path as an RFC 6901 JSON Pointer.
+// JSONPointer returns the error path as an RFC 6901 JSON Pointer.
+// Wire names from @jsonName are used when they differ from member names.
 // Map keys containing "/" or "~" are not escaped yet.
 func (e ValidationError) JSONPointer() string {
-	return jsonPointer(e.Path)
+	path := e.wirePath
+	if path == "" {
+		path = e.Path
+	}
+	return jsonPointer(path)
 }
 
 // jsonPointer converts the dot and bracket notation of Path to RFC 6901.
@@ -95,42 +102,45 @@ func (e ValidationErrors) Options() *Options {
 }
 
 // Add records a failure with a code and a default message.
-func (e *ValidationErrors) Add(path, code, message string, params map[string]any) {
+// wirePath is the same path using @jsonName wire names for JSON pointers.
+func (e *ValidationErrors) Add(path, wirePath, code, message string, params map[string]any) {
 	if e.aborted() {
 		return
 	}
 	e.Errors = append(e.Errors, ValidationError{
-		Path:    path,
-		Code:    code,
-		Params:  params,
-		Message: e.render(code, message, params),
+		Path:     path,
+		Code:     code,
+		Params:   params,
+		Message:  e.render(code, message, params),
+		wirePath: wirePath,
 	})
 }
 
 // AddNested merges a nested validator result into e, prefixing each nested path
 // with path. A non-validation error is recorded as a single message at path.
-func (e *ValidationErrors) AddNested(path string, err error) {
+func (e *ValidationErrors) AddNested(path, wirePath string, err error) {
 	if err == nil || e.aborted() {
 		return
 	}
 	switch nested := err.(type) {
 	case ValidationErrors:
-		e.addNested(path, nested.Errors)
+		e.addNested(path, wirePath, nested.Errors)
 	case *ValidationErrors:
 		if nested != nil {
-			e.addNested(path, nested.Errors)
+			e.addNested(path, wirePath, nested.Errors)
 		}
 	default:
-		e.Add(path, "", err.Error(), nil)
+		e.Add(path, wirePath, "", err.Error(), nil)
 	}
 }
 
-func (e *ValidationErrors) addNested(prefix string, nested []ValidationError) {
+func (e *ValidationErrors) addNested(prefix, wirePrefix string, nested []ValidationError) {
 	for _, item := range nested {
 		if e.aborted() {
 			return
 		}
 		item.Path = joinPath(prefix, item.Path)
+		item.wirePath = joinPath(wirePrefix, item.wirePath)
 		e.Errors = append(e.Errors, item)
 	}
 }

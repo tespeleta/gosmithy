@@ -40,6 +40,10 @@ func (g *generator) emitValidateFile() ([]byte, error) {
 			if err := g.emitCollectionValidator(body, shape); err != nil {
 				return nil, err
 			}
+		case model.TypeUnion:
+			if err := g.emitUnionValidator(body, shape); err != nil {
+				return nil, err
+			}
 		}
 	}
 
@@ -164,6 +168,7 @@ func (g *generator) emitMemberValidation(w *fileWriter, container *model.Shape, 
 
 	field := "v." + g.fieldName(member)
 	path := quoted(member.ID.Member)
+	wirePath := quoted(wireMemberName(member))
 	required := member.Required()
 	valueChecks := g.memberValueChecks(member, target)
 	hasNilPresence := g.fieldHasNilPresence(member, target)
@@ -176,18 +181,18 @@ func (g *generator) emitMemberValidation(w *fileWriter, container *model.Shape, 
 		if !valueChecks {
 			w.Line("if %s {", missing)
 			w.In()
-			w.Line("errs.Add(%s, %s, %s, nil)", path, quoted(codeRequired), quoted("is required"))
+			w.Line("errs.Add(%s, %s, %s, %s, nil)", path, wirePath, quoted(codeRequired), quoted("is required"))
 			w.Out()
 			w.Line("}")
 			return nil
 		}
 		w.Line("if %s {", missing)
 		w.In()
-		w.Line("errs.Add(%s, %s, %s, nil)", path, quoted(codeRequired), quoted("is required"))
+		w.Line("errs.Add(%s, %s, %s, %s, nil)", path, wirePath, quoted(codeRequired), quoted("is required"))
 		w.Out()
 		w.Line("} else {")
 		w.In()
-		err := g.emitMemberValue(w, member, target, field, path)
+		err := g.emitMemberValue(w, member, target, field, path, wirePath)
 		w.Out()
 		w.Line("}")
 		return err
@@ -197,7 +202,7 @@ func (g *generator) emitMemberValidation(w *fileWriter, container *model.Shape, 
 		if hasNilPresence {
 			w.Line("if %s == nil {", field)
 			w.In()
-			w.Line("errs.Add(%s, %s, %s, nil)", path, quoted(codeRequired), quoted("is required"))
+			w.Line("errs.Add(%s, %s, %s, %s, nil)", path, wirePath, quoted(codeRequired), quoted("is required"))
 			w.Out()
 			w.Line("}")
 		}
@@ -212,7 +217,7 @@ func (g *generator) emitMemberValidation(w *fileWriter, container *model.Shape, 
 	case required && hasNilPresence:
 		w.Line("if %s == nil {", field)
 		w.In()
-		w.Line("errs.Add(%s, %s, %s, nil)", path, quoted(codeRequired), quoted("is required"))
+		w.Line("errs.Add(%s, %s, %s, %s, nil)", path, wirePath, quoted(codeRequired), quoted("is required"))
 		w.Out()
 		w.Line("} else {")
 	case required:
@@ -229,7 +234,7 @@ func (g *generator) emitMemberValidation(w *fileWriter, container *model.Shape, 
 	if opened {
 		w.In()
 	}
-	err := g.emitMemberValue(w, member, target, field, path)
+	err := g.emitMemberValue(w, member, target, field, path, wirePath)
 	if opened {
 		w.Out()
 		w.Line("}")
@@ -264,16 +269,13 @@ func (g *generator) fieldValueExpr(member, target *model.Shape, field string) st
 // member after the presence check.
 func (g *generator) memberValueChecks(member, target *model.Shape) bool {
 	switch target.Type {
-	case model.TypeStructure, model.TypeList, model.TypeSet, model.TypeMap:
+	case model.TypeStructure, model.TypeList, model.TypeSet, model.TypeMap, model.TypeUnion:
 		return g.hasGeneratedValidator(target)
-	case model.TypeUnion:
-		return false
 	default:
 		return isEnumLike(target) || hasApplicable(g.constraintsFor(member, target), target)
 	}
 }
-
-func (g *generator) emitMemberValue(w *fileWriter, member, target *model.Shape, expr, path string) error {
+func (g *generator) emitMemberValue(w *fileWriter, member, target *model.Shape, expr, path, wirePath string) error {
 	switch target.Type {
 	case model.TypeList, model.TypeSet, model.TypeMap:
 		if !g.hasGeneratedValidator(target) {
@@ -283,13 +285,13 @@ func (g *generator) emitMemberValue(w *fileWriter, member, target *model.Shape, 
 		}
 		if g.memberOverrides(member, target) {
 			c := g.constraintsFor(member, target)
-			if err := g.emitConstraintChecks(w, target, c, expr, path); err != nil {
+			if err := g.emitConstraintChecks(w, target, c, expr, path, wirePath); err != nil {
 				return err
 			}
-			w.Line("%s.validateContents(&errs, %s)", expr, path)
+			w.Line("%s.validateContents(&errs, %s, %s)", expr, path, wirePath)
 			return nil
 		}
-		w.Line("errs.AddNested(%s, %s.ValidateWith(errs.Options()))", path, expr)
+		w.Line("errs.AddNested(%s, %s, %s.ValidateWith(errs.Options()))", path, wirePath, expr)
 		return nil
 	case model.TypeStructure:
 		if !g.hasGeneratedValidator(target) {
@@ -297,11 +299,19 @@ func (g *generator) emitMemberValue(w *fileWriter, member, target *model.Shape, 
 				"Member `%s` targets `%s`, which has no generated validator", member.ID, target.ID)
 			return nil
 		}
-		w.Line("errs.AddNested(%s, %s.ValidateWith(errs.Options()))", path, expr)
+		w.Line("errs.AddNested(%s, %s, %s.ValidateWith(errs.Options()))", path, wirePath, expr)
 		return nil
 	case model.TypeUnion:
-		// Unions expose no Validate method; requiredness is checked
-		// through the member itself.
+		if !g.hasGeneratedValidator(target) {
+			g.diagnosticAt(validation.Danger, member.Source,
+				"Member `%s` targets `%s`, which has no generated validator", member.ID, target.ID)
+			return nil
+		}
+		w.Line("if u := %s; u != nil {", expr)
+		w.In()
+		w.Line("errs.AddNested(%s, %s, u.ValidateWith(errs.Options()))", path, wirePath)
+		w.Out()
+		w.Line("}")
 		return nil
 	}
 
@@ -312,14 +322,13 @@ func (g *generator) emitMemberValue(w *fileWriter, member, target *model.Shape, 
 	}
 	valueExpr := g.fieldValueExpr(member, target, expr)
 	if hasConstraints {
-		if err := g.emitConstraintChecks(w, target, c, valueExpr, path); err != nil {
+		if err := g.emitConstraintChecks(w, target, c, valueExpr, path, wirePath); err != nil {
 			return err
 		}
 	}
-	g.emitEnumMembership(w, target, valueExpr, path)
+	g.emitEnumMembership(w, target, valueExpr, path, wirePath)
 	return nil
 }
-
 func (g *generator) emitCollectionValidator(w *fileWriter, shape *model.Shape) error {
 	name, ok := g.typeName(shape)
 	if !ok {
@@ -338,16 +347,16 @@ func (g *generator) emitCollectionValidator(w *fileWriter, shape *model.Shape) e
 	w.In()
 	w.Line("errs := smithy.NewValidationErrors(opts)")
 	c := g.constraintsFor(nil, shape)
-	if err := g.emitConstraintChecks(w, shape, c, "v", quoted("")); err != nil {
+	if err := g.emitConstraintChecks(w, shape, c, "v", quoted(""), quoted("")); err != nil {
 		return err
 	}
-	w.Line("v.validateContents(&errs, \"\")")
+	w.Line("v.validateContents(&errs, \"\", \"\")")
 	w.Line("return errs.Err()")
 	w.Out()
 	w.Line("}")
 	w.Line("")
 
-	w.Line("func (v %s) validateContents(errs *smithy.ValidationErrors, prefix string) {", name)
+	w.Line("func (v %s) validateContents(errs *smithy.ValidationErrors, prefix, wirePrefix string) {", name)
 	w.In()
 	if err := g.emitCollectionContents(w, shape); err != nil {
 		return err
@@ -380,12 +389,13 @@ func (g *generator) emitCollectionContents(w *fileWriter, shape *model.Shape) er
 		w.In()
 		w.Line("elem := v[i]")
 		w.Line("path := fmt.Sprintf(\"%%s[%%d]\", prefix, i)")
+		w.Line("wirePath := fmt.Sprintf(\"%%s[%%d]\", wirePrefix, i)")
 		sparse := shape.IsSparse()
 		if sparse {
 			w.Line("if elem != nil {")
 			w.In()
 		}
-		err := g.emitElementValue(w, member, target, "elem", "path", sparse)
+		err := g.emitElementValue(w, member, target, "elem", "path", "wirePath", sparse)
 		if sparse {
 			w.Out()
 			w.Line("}")
@@ -394,37 +404,59 @@ func (g *generator) emitCollectionContents(w *fileWriter, shape *model.Shape) er
 		w.Line("}")
 		return err
 	case model.TypeMap:
-		member, ok := shape.GetMember("value")
+		value, ok := shape.GetMember("value")
 		if !ok {
 			g.diagnosticAt(validation.Danger, shape.Source, "Map `%s` has no value member", shape.ID)
 			return nil
 		}
-		target, ok := g.m.Shape(member.Target)
+		valueTarget, ok := g.m.Shape(value.Target)
 		if !ok {
-			g.diagnosticAt(validation.Danger, member.Source,
-				"Member `%s` targets `%s`, which is not found in the model", member.ID, member.Target)
+			g.diagnosticAt(validation.Danger, value.Source,
+				"Member `%s` targets `%s`, which is not found in the model", value.ID, value.Target)
 			return nil
 		}
-		if !g.needsElementValidation(member, target) {
+		key, hasKey := shape.GetMember("key")
+		var keyTarget *model.Shape
+		if hasKey {
+			keyTarget, _ = g.m.Shape(key.Target)
+		}
+		needsValue := g.needsElementValidation(value, valueTarget)
+		needsKey := keyTarget != nil && g.needsMapKeyValidation(key, keyTarget)
+		if !needsValue && !needsKey {
 			return nil
 		}
 		w.AddImport("fmt", "")
-		w.Line("for k, elem := range v {")
+		if needsValue {
+			w.Line("for k, elem := range v {")
+		} else {
+			w.Line("for k := range v {")
+		}
 		w.In()
 		w.Line("path := fmt.Sprintf(\"%%s[%%v]\", prefix, k)")
-		sparse := shape.IsSparse()
-		if sparse {
-			w.Line("if elem != nil {")
-			w.In()
+		w.Line("wirePath := fmt.Sprintf(\"%%s[%%v]\", wirePrefix, k)")
+		if needsKey {
+			if err := g.emitMapKeyValidation(w, key, keyTarget, "k", "path", "wirePath"); err != nil {
+				return err
+			}
 		}
-		err := g.emitElementValue(w, member, target, "elem", "path", sparse)
-		if sparse {
-			w.Out()
-			w.Line("}")
+		if needsValue {
+			sparse := shape.IsSparse()
+			if sparse {
+				w.Line("if elem != nil {")
+				w.In()
+			}
+			err := g.emitElementValue(w, value, valueTarget, "elem", "path", "wirePath", sparse)
+			if sparse {
+				w.Out()
+				w.Line("}")
+			}
+			if err != nil {
+				return err
+			}
 		}
 		w.Out()
 		w.Line("}")
-		return err
+		return nil
 	default:
 		return nil
 	}
@@ -432,16 +464,13 @@ func (g *generator) emitCollectionContents(w *fileWriter, shape *model.Shape) er
 
 func (g *generator) needsElementValidation(member, target *model.Shape) bool {
 	switch target.Type {
-	case model.TypeStructure, model.TypeList, model.TypeSet, model.TypeMap:
-		return true
-	case model.TypeUnion:
-		return false
+	case model.TypeStructure, model.TypeList, model.TypeSet, model.TypeMap, model.TypeUnion:
+		return g.hasGeneratedValidator(target)
 	default:
 		return isEnumLike(target) || hasApplicable(g.constraintsFor(member, target), target)
 	}
 }
-
-func (g *generator) emitElementValue(w *fileWriter, member, target *model.Shape, expr, path string, sparse bool) error {
+func (g *generator) emitElementValue(w *fileWriter, member, target *model.Shape, expr, path, wirePath string, sparse bool) error {
 	switch target.Type {
 	case model.TypeStructure:
 		if !g.hasGeneratedValidator(target) {
@@ -449,7 +478,7 @@ func (g *generator) emitElementValue(w *fileWriter, member, target *model.Shape,
 				"Element target `%s` has no generated validator", target.ID)
 			return nil
 		}
-		w.Line("errs.AddNested(%s, %s.ValidateWith(errs.Options()))", path, expr)
+		w.Line("errs.AddNested(%s, %s, %s.ValidateWith(errs.Options()))", path, wirePath, expr)
 		return nil
 	case model.TypeList, model.TypeSet, model.TypeMap:
 		if !g.hasGeneratedValidator(target) {
@@ -460,15 +489,25 @@ func (g *generator) emitElementValue(w *fileWriter, member, target *model.Shape,
 		if g.memberOverrides(member, target) {
 			c := g.constraintsFor(member, target)
 			valueExpr := g.elementValueExpr(target, expr, sparse)
-			if err := g.emitConstraintChecks(w, target, c, valueExpr, path); err != nil {
+			if err := g.emitConstraintChecks(w, target, c, valueExpr, path, wirePath); err != nil {
 				return err
 			}
-			w.Line("%s.validateContents(errs, %s)", expr, path)
+			w.Line("%s.validateContents(errs, %s, %s)", expr, path, wirePath)
 			return nil
 		}
-		w.Line("errs.AddNested(%s, %s.ValidateWith(errs.Options()))", path, expr)
+		w.Line("errs.AddNested(%s, %s, %s.ValidateWith(errs.Options()))", path, wirePath, expr)
 		return nil
 	case model.TypeUnion:
+		if !g.hasGeneratedValidator(target) {
+			g.diagnosticAt(validation.Danger, member.Source,
+				"Element target `%s` has no generated validator", target.ID)
+			return nil
+		}
+		w.Line("if u := %s; u != nil {", expr)
+		w.In()
+		w.Line("errs.AddNested(%s, %s, u.ValidateWith(errs.Options()))", path, wirePath)
+		w.Out()
+		w.Line("}")
 		return nil
 	}
 
@@ -479,16 +518,13 @@ func (g *generator) emitElementValue(w *fileWriter, member, target *model.Shape,
 	}
 	valueExpr := g.elementValueExpr(target, expr, sparse)
 	if hasConstraints {
-		if err := g.emitConstraintChecks(w, target, c, valueExpr, path); err != nil {
+		if err := g.emitConstraintChecks(w, target, c, valueExpr, path, wirePath); err != nil {
 			return err
 		}
 	}
-	g.emitEnumMembership(w, target, valueExpr, path)
+	g.emitEnumMembership(w, target, valueExpr, path, wirePath)
 	return nil
 }
-
-// elementValueExpr returns an expression that yields the value of a collection
-// element, dereferencing pointerized elements when needed.
 func (g *generator) elementValueExpr(target *model.Shape, expr string, sparse bool) string {
 	if !sparse {
 		return expr
@@ -514,7 +550,7 @@ func (g *generator) elementValueExpr(target *model.Shape, expr string, sparse bo
 // emitEnumMembership checks that expr is one of the known values of an enum or
 // intEnum target. Membership is a property of the target shape, so it applies
 // whether the value arrived as a structure member or a collection element.
-func (g *generator) emitEnumMembership(w *fileWriter, target *model.Shape, expr, pathExpr string) {
+func (g *generator) emitEnumMembership(w *fileWriter, target *model.Shape, expr, pathExpr, wirePathExpr string) {
 	if !isEnumLike(target) {
 		return
 	}
@@ -524,14 +560,11 @@ func (g *generator) emitEnumMembership(w *fileWriter, target *model.Shape, expr,
 	w.Line("if !%s.Valid() {", enumValueExpr(expr))
 	w.In()
 	allowed := enumAllowedValues(g.enumValues(target))
-	w.Line("errs.Add(%s, %s, %s, map[string]any{\"values\": %s})",
-		pathExpr, quoted(codeEnumInvalid), quoted(enumMembershipMessage(allowed)), quoted(allowed))
+	w.Line("errs.Add(%s, %s, %s, %s, map[string]any{\"values\": %s})",
+		pathExpr, wirePathExpr, quoted(codeEnumInvalid), quoted(enumMembershipMessage(allowed)), quoted(allowed))
 	w.Out()
 	w.Line("}")
 }
-
-// enumValueExpr parenthesizes a dereferenced value so a method call binds to
-// the value rather than to the pointer.
 func enumValueExpr(expr string) string {
 	if strings.HasPrefix(expr, "*") {
 		return "(" + expr + ")"
@@ -579,7 +612,7 @@ func rangeParamValue(target *model.Shape, bound *model.RangeBound) string {
 	}
 }
 
-func (g *generator) emitConstraintChecks(w *fileWriter, target *model.Shape, c model.Constraints, expr, pathExpr string) error {
+func (g *generator) emitConstraintChecks(w *fileWriter, target *model.Shape, c model.Constraints, expr, pathExpr, wirePathExpr string) error {
 	if target == nil {
 		return nil
 	}
@@ -595,16 +628,16 @@ func (g *generator) emitConstraintChecks(w *fileWriter, target *model.Shape, c m
 			if c.LengthMin != nil {
 				w.Line("if n := %s; n < %d {", lengthExpr, *c.LengthMin)
 				w.In()
-				w.Line("errs.Add(%s, %s, %s, map[string]any{\"min\": %d, \"actual\": n})",
-					pathExpr, quoted(codeMin), quoted(lengthMessage(true, *c.LengthMin, unit)), *c.LengthMin)
+				w.Line("errs.Add(%s, %s, %s, %s, map[string]any{\"min\": %d, \"actual\": n})",
+					pathExpr, wirePathExpr, quoted(codeMin), quoted(lengthMessage(true, *c.LengthMin, unit)), *c.LengthMin)
 				w.Out()
 				w.Line("}")
 			}
 			if c.LengthMax != nil {
 				w.Line("if n := %s; n > %d {", lengthExpr, *c.LengthMax)
 				w.In()
-				w.Line("errs.Add(%s, %s, %s, map[string]any{\"max\": %d, \"actual\": n})",
-					pathExpr, quoted(codeMax), quoted(lengthMessage(false, *c.LengthMax, unit)), *c.LengthMax)
+				w.Line("errs.Add(%s, %s, %s, %s, map[string]any{\"max\": %d, \"actual\": n})",
+					pathExpr, wirePathExpr, quoted(codeMax), quoted(lengthMessage(false, *c.LengthMax, unit)), *c.LengthMax)
 				w.Out()
 				w.Line("}")
 			}
@@ -624,8 +657,8 @@ func (g *generator) emitConstraintChecks(w *fileWriter, target *model.Shape, c m
 		}
 		w.Line("if %s {", condition)
 		w.In()
-		w.Line("errs.Add(%s, %s, %s, map[string]any{\"min\": %s})",
-			pathExpr, quoted(codeNumberMinimum), quoted(rangeMessage(target, c.RangeMin, true)), quoted(rangeParamValue(target, c.RangeMin)))
+		w.Line("errs.Add(%s, %s, %s, %s, map[string]any{\"min\": %s})",
+			pathExpr, wirePathExpr, quoted(codeNumberMinimum), quoted(rangeMessage(target, c.RangeMin, true)), quoted(rangeParamValue(target, c.RangeMin)))
 		w.Out()
 		w.Line("}")
 	}
@@ -642,8 +675,8 @@ func (g *generator) emitConstraintChecks(w *fileWriter, target *model.Shape, c m
 		}
 		w.Line("if %s {", condition)
 		w.In()
-		w.Line("errs.Add(%s, %s, %s, map[string]any{\"max\": %s})",
-			pathExpr, quoted(codeNumberMaximum), quoted(rangeMessage(target, c.RangeMax, false)), quoted(rangeParamValue(target, c.RangeMax)))
+		w.Line("errs.Add(%s, %s, %s, %s, map[string]any{\"max\": %s})",
+			pathExpr, wirePathExpr, quoted(codeNumberMaximum), quoted(rangeMessage(target, c.RangeMax, false)), quoted(rangeParamValue(target, c.RangeMax)))
 		w.Out()
 		w.Line("}")
 	}
@@ -656,8 +689,8 @@ func (g *generator) emitConstraintChecks(w *fileWriter, target *model.Shape, c m
 		w.AddImport("regexp", "")
 		w.Line("if !%s.MatchString(%s) {", name, g.stringValueExpr(target, expr))
 		w.In()
-		w.Line("errs.Add(%s, %s, %s, map[string]any{\"pattern\": %s})",
-			pathExpr, quoted(codeStringPattern), quoted("must match pattern `"+*c.Pattern+"`"), quoted(*c.Pattern))
+		w.Line("errs.Add(%s, %s, %s, %s, map[string]any{\"pattern\": %s})",
+			pathExpr, wirePathExpr, quoted(codeStringPattern), quoted("must match pattern `"+*c.Pattern+"`"), quoted(*c.Pattern))
 		w.Out()
 		w.Line("}")
 	}
@@ -671,8 +704,8 @@ func (g *generator) emitConstraintChecks(w *fileWriter, target *model.Shape, c m
 		w.In()
 		w.Line("if reflect.DeepEqual((%s)[i], (%s)[j]) {", expr, expr)
 		w.In()
-		w.Line("errs.Add(fmt.Sprintf(\"%%s[%%d]\", %s, i), %s, %s, map[string]any{\"index\": i})",
-			pathExpr, quoted(codeListUniqueItems), quoted("must contain unique items"))
+		w.Line("errs.Add(fmt.Sprintf(\"%%s[%%d]\", %s, i), fmt.Sprintf(\"%%s[%%d]\", %s, i), %s, %s, map[string]any{\"index\": i})",
+			pathExpr, wirePathExpr, quoted(codeListUniqueItems), quoted("must contain unique items"))
 		w.Line("break")
 		w.Out()
 		w.Line("}")
@@ -680,6 +713,133 @@ func (g *generator) emitConstraintChecks(w *fileWriter, target *model.Shape, c m
 		w.Line("}")
 		w.Out()
 		w.Line("}")
+	}
+	return nil
+}
+
+// wireMemberName returns the JSON name of a member, falling back to its Smithy name.
+func wireMemberName(member *model.Shape) string {
+	if jsonName, ok := member.JSONName(); ok && jsonName != "" {
+		return jsonName
+	}
+	return member.ID.Member
+}
+
+// unionValueNilable reports whether a union wrapper's Value can be nil.
+func unionValueNilable(target *model.Shape) bool {
+	switch target.Type {
+	case model.TypeStructure, model.TypeList, model.TypeSet, model.TypeMap,
+		model.TypeUnion, model.TypeBigInteger, model.TypeDocument:
+		return true
+	default:
+		return false
+	}
+}
+
+// needsMapKeyValidation reports whether map keys need their own checks.
+func (g *generator) needsMapKeyValidation(member, target *model.Shape) bool {
+	if isEnumLike(target) {
+		if _, ok := g.typeName(target); ok {
+			return true
+		}
+	}
+	return hasApplicable(g.constraintsFor(member, target), target)
+}
+
+// emitMapKeyValidation checks map keys against key constraints and enum membership.
+func (g *generator) emitMapKeyValidation(w *fileWriter, member, target *model.Shape, expr, pathExpr, wirePathExpr string) error {
+	c := g.constraintsFor(member, target)
+	if hasApplicable(c, target) {
+		if err := g.emitConstraintChecks(w, target, c, expr, pathExpr, wirePathExpr); err != nil {
+			return err
+		}
+	}
+	if isEnumLike(target) {
+		if name, ok := g.typeName(target); ok {
+			g.emitEnumMembership(w, target, name+"("+expr+")", pathExpr, wirePathExpr)
+		}
+	}
+	return nil
+}
+
+// emitUnionValidator emits Validate and ValidateWith for every union wrapper.
+func (g *generator) emitUnionValidator(w *fileWriter, shape *model.Shape) error {
+	name, ok := g.typeName(shape)
+	if !ok {
+		return nil
+	}
+	g.addSmithyImport(w)
+	for _, member := range shape.Members {
+		target, ok := g.m.Shape(member.Target)
+		if !ok {
+			g.diagnosticAt(validation.Danger, member.Source,
+				"Member `%s` targets `%s`, which is not found in the model", member.ID, member.Target)
+			continue
+		}
+		wrapper := g.unionWrapperName(shape, name, member)
+		w.Line("// Validate checks the constraints of %s.", wrapper)
+		w.Line("func (v *%s) Validate() error {", wrapper)
+		w.In()
+		w.Line("return v.ValidateWith(nil)")
+		w.Out()
+		w.Line("}")
+		w.Line("")
+		w.Line("// ValidateWith checks the constraints of %s using opts.", wrapper)
+		w.Line("func (v *%s) ValidateWith(opts *smithy.Options) error {", wrapper)
+		w.In()
+		w.Line("if v == nil {")
+		w.In()
+		w.Line("return nil")
+		w.Out()
+		w.Line("}")
+		w.Line("errs := smithy.NewValidationErrors(opts)")
+		if unionValueNilable(target) {
+			w.Line("if v.Value == nil {")
+			w.In()
+			w.Line("return errs.Err()")
+			w.Out()
+			w.Line("}")
+		}
+		c := g.constraintsFor(member, target)
+		valueExpr := "v.Value"
+		switch target.Type {
+		case model.TypeList, model.TypeSet, model.TypeMap:
+			valueExpr = "*v.Value"
+		}
+		switch target.Type {
+		case model.TypeStructure, model.TypeUnion:
+			if !g.hasGeneratedValidator(target) {
+				g.diagnosticAt(validation.Danger, member.Source,
+					"Union member `%s` targets `%s`, which has no generated validator", member.ID, target.ID)
+				break
+			}
+			w.Line("errs.AddNested(\"\", \"\", v.Value.ValidateWith(errs.Options()))")
+		case model.TypeList, model.TypeSet, model.TypeMap:
+			if !g.hasGeneratedValidator(target) {
+				g.diagnosticAt(validation.Danger, member.Source,
+					"Union member `%s` targets `%s`, which has no generated validator", member.ID, target.ID)
+				break
+			}
+			if g.memberOverrides(member, target) {
+				if err := g.emitConstraintChecks(w, target, c, valueExpr, quoted(""), quoted("")); err != nil {
+					return err
+				}
+				w.Line("v.Value.validateContents(errs, \"\", \"\")")
+			} else {
+				w.Line("errs.AddNested(\"\", \"\", v.Value.ValidateWith(errs.Options()))")
+			}
+		default:
+			if hasApplicable(c, target) {
+				if err := g.emitConstraintChecks(w, target, c, valueExpr, quoted(""), quoted("")); err != nil {
+					return err
+				}
+			}
+			g.emitEnumMembership(w, target, valueExpr, quoted(""), quoted(""))
+		}
+		w.Line("return errs.Err()")
+		w.Out()
+		w.Line("}")
+		w.Line("")
 	}
 	return nil
 }

@@ -29,10 +29,13 @@ func (g *generator) emitUnionsFile() ([]byte, error) {
 
 func (g *generator) emitUnion(w *fileWriter, shape *model.Shape, name string) {
 	g.writeShapeDoc(w, shape)
+	g.addSmithyImport(w)
 	marker := markerName(name)
 	w.Line("type %s interface {", name)
 	w.In()
 	w.Line("%s()", marker)
+	w.Line("Validate() error")
+	w.Line("ValidateWith(*smithy.Options) error")
 	w.Out()
 	w.Line("}")
 	w.Line("")

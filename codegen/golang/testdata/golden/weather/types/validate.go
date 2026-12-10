@@ -24,10 +24,10 @@ func (v *CityCoordinates) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.Latitude == nil {
-		errs.Add("latitude", "required", "is required", nil)
+		errs.Add("latitude", "latitude", "required", "is required", nil)
 	}
 	if v.Longitude == nil {
-		errs.Add("longitude", "required", "is required", nil)
+		errs.Add("longitude", "longitude", "required", "is required", nil)
 	}
 	return errs.Err()
 }
@@ -40,15 +40,16 @@ func (v CitySummaries) Validate() error {
 // ValidateWith checks the constraints of CitySummaries using opts.
 func (v CitySummaries) ValidateWith(opts *smithy.Options) error {
 	errs := smithy.NewValidationErrors(opts)
-	v.validateContents(&errs, "")
+	v.validateContents(&errs, "", "")
 	return errs.Err()
 }
 
-func (v CitySummaries) validateContents(errs *smithy.ValidationErrors, prefix string) {
+func (v CitySummaries) validateContents(errs *smithy.ValidationErrors, prefix, wirePrefix string) {
 	for i := range v {
 		elem := v[i]
 		path := fmt.Sprintf("%s[%d]", prefix, i)
-		errs.AddNested(path, elem.ValidateWith(errs.Options()))
+		wirePath := fmt.Sprintf("%s[%d]", wirePrefix, i)
+		errs.AddNested(path, wirePath, elem.ValidateWith(errs.Options()))
 	}
 }
 
@@ -64,14 +65,14 @@ func (v *CitySummary) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.CityId == nil {
-		errs.Add("cityId", "required", "is required", nil)
+		errs.Add("cityId", "cityId", "required", "is required", nil)
 	} else {
 		if !pattern0.MatchString(*v.CityId) {
-			errs.Add("cityId", "string.pattern", "must match pattern `^[A-Za-z0-9 ]+$`", map[string]any{"pattern": "^[A-Za-z0-9 ]+$"})
+			errs.Add("cityId", "cityId", "string.pattern", "must match pattern `^[A-Za-z0-9 ]+$`", map[string]any{"pattern": "^[A-Za-z0-9 ]+$"})
 		}
 	}
 	if v.Name == nil {
-		errs.Add("name", "required", "is required", nil)
+		errs.Add("name", "name", "required", "is required", nil)
 	}
 	return errs.Err()
 }
@@ -88,10 +89,10 @@ func (v *GetCityInput) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.CityId == nil {
-		errs.Add("cityId", "required", "is required", nil)
+		errs.Add("cityId", "cityId", "required", "is required", nil)
 	} else {
 		if !pattern0.MatchString(*v.CityId) {
-			errs.Add("cityId", "string.pattern", "must match pattern `^[A-Za-z0-9 ]+$`", map[string]any{"pattern": "^[A-Za-z0-9 ]+$"})
+			errs.Add("cityId", "cityId", "string.pattern", "must match pattern `^[A-Za-z0-9 ]+$`", map[string]any{"pattern": "^[A-Za-z0-9 ]+$"})
 		}
 	}
 	return errs.Err()
@@ -109,12 +110,12 @@ func (v *GetCityOutput) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.Name == nil {
-		errs.Add("name", "required", "is required", nil)
+		errs.Add("name", "name", "required", "is required", nil)
 	}
 	if v.Coordinates == nil {
-		errs.Add("coordinates", "required", "is required", nil)
+		errs.Add("coordinates", "coordinates", "required", "is required", nil)
 	} else {
-		errs.AddNested("coordinates", v.Coordinates.ValidateWith(errs.Options()))
+		errs.AddNested("coordinates", "coordinates", v.Coordinates.ValidateWith(errs.Options()))
 	}
 	return errs.Err()
 }
@@ -131,7 +132,7 @@ func (v *GetCurrentTimeOutput) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.Time == nil {
-		errs.Add("time", "required", "is required", nil)
+		errs.Add("time", "time", "required", "is required", nil)
 	}
 	return errs.Err()
 }
@@ -148,10 +149,10 @@ func (v *GetForecastInput) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.CityId == nil {
-		errs.Add("cityId", "required", "is required", nil)
+		errs.Add("cityId", "cityId", "required", "is required", nil)
 	} else {
 		if !pattern0.MatchString(*v.CityId) {
-			errs.Add("cityId", "string.pattern", "must match pattern `^[A-Za-z0-9 ]+$`", map[string]any{"pattern": "^[A-Za-z0-9 ]+$"})
+			errs.Add("cityId", "cityId", "string.pattern", "must match pattern `^[A-Za-z0-9 ]+$`", map[string]any{"pattern": "^[A-Za-z0-9 ]+$"})
 		}
 	}
 	return errs.Err()
@@ -169,13 +170,13 @@ func (v *GetForecastOutput) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.ChanceOfRain == nil {
-		errs.Add("chanceOfRain", "required", "is required", nil)
+		errs.Add("chanceOfRain", "chanceOfRain", "required", "is required", nil)
 	}
 	if v.Low == nil {
-		errs.Add("low", "required", "is required", nil)
+		errs.Add("low", "low", "required", "is required", nil)
 	}
 	if v.High == nil {
-		errs.Add("high", "required", "is required", nil)
+		errs.Add("high", "high", "required", "is required", nil)
 	}
 	return errs.Err()
 }
@@ -206,9 +207,9 @@ func (v *ListCitiesOutput) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.Items == nil {
-		errs.Add("items", "required", "is required", nil)
+		errs.Add("items", "items", "required", "is required", nil)
 	} else {
-		errs.AddNested("items", v.Items.ValidateWith(errs.Options()))
+		errs.AddNested("items", "items", v.Items.ValidateWith(errs.Options()))
 	}
 	return errs.Err()
 }
@@ -225,7 +226,7 @@ func (v *NoSuchResource) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.ResourceType == nil {
-		errs.Add("resourceType", "required", "is required", nil)
+		errs.Add("resourceType", "resourceType", "required", "is required", nil)
 	}
 	return errs.Err()
 }

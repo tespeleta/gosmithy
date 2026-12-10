@@ -2,8 +2,14 @@
 
 package types
 
+import (
+	"example.com/codegen/internal/smithy"
+)
+
 type Shape interface {
 	isShape()
+	Validate() error
+	ValidateWith(*smithy.Options) error
 }
 
 type ShapeCircle struct {

@@ -852,7 +852,7 @@ func (g *generator) hasGeneratedValidator(target *model.Shape) bool {
 		return false
 	}
 	switch target.Type {
-	case model.TypeStructure, model.TypeList, model.TypeSet, model.TypeMap:
+	case model.TypeStructure, model.TypeList, model.TypeSet, model.TypeMap, model.TypeUnion:
 		_, ok := g.typeNames[target.ID]
 		return ok
 	default:

@@ -20,16 +20,17 @@ func (v ColorList) Validate() error {
 // ValidateWith checks the constraints of ColorList using opts.
 func (v ColorList) ValidateWith(opts *smithy.Options) error {
 	errs := smithy.NewValidationErrors(opts)
-	v.validateContents(&errs, "")
+	v.validateContents(&errs, "", "")
 	return errs.Err()
 }
 
-func (v ColorList) validateContents(errs *smithy.ValidationErrors, prefix string) {
+func (v ColorList) validateContents(errs *smithy.ValidationErrors, prefix, wirePrefix string) {
 	for i := range v {
 		elem := v[i]
 		path := fmt.Sprintf("%s[%d]", prefix, i)
+		wirePath := fmt.Sprintf("%s[%d]", wirePrefix, i)
 		if !elem.Valid() {
-			errs.Add(path, "enum.invalid", "must be one of: red, green, blue", map[string]any{"values": "red, green, blue"})
+			errs.Add(path, wirePath, "enum.invalid", "must be one of: red, green, blue", map[string]any{"values": "red, green, blue"})
 		}
 	}
 }
@@ -46,11 +47,11 @@ func (v *CreateThingInput) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.Name == nil {
-		errs.Add("name", "required", "is required", nil)
+		errs.Add("name", "display_name", "required", "is required", nil)
 	}
 	if v.Color != nil {
 		if !(*v.Color).Valid() {
-			errs.Add("color", "enum.invalid", "must be one of: red, green, blue", map[string]any{"values": "red, green, blue"})
+			errs.Add("color", "color", "enum.invalid", "must be one of: red, green, blue", map[string]any{"values": "red, green, blue"})
 		}
 	}
 	return errs.Err()
@@ -68,9 +69,9 @@ func (v *CreateThingOutput) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.Thing == nil {
-		errs.Add("thing", "required", "is required", nil)
+		errs.Add("thing", "thing", "required", "is required", nil)
 	} else {
-		errs.AddNested("thing", v.Thing.ValidateWith(errs.Options()))
+		errs.AddNested("thing", "thing", v.Thing.ValidateWith(errs.Options()))
 	}
 	return errs.Err()
 }
@@ -87,10 +88,10 @@ func (v *DownloadDataInput) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.Id == nil {
-		errs.Add("id", "required", "is required", nil)
+		errs.Add("id", "id", "required", "is required", nil)
 	} else {
 		if !pattern0.MatchString(*v.Id) {
-			errs.Add("id", "string.pattern", "must match pattern `^[a-z0-9-]+$`", map[string]any{"pattern": "^[a-z0-9-]+$"})
+			errs.Add("id", "id", "string.pattern", "must match pattern `^[a-z0-9-]+$`", map[string]any{"pattern": "^[a-z0-9-]+$"})
 		}
 	}
 	return errs.Err()
@@ -122,13 +123,13 @@ func (v *EchoNumbersInput) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.BigInteger == nil {
-		errs.Add("bigInteger", "required", "is required", nil)
+		errs.Add("bigInteger", "bigInteger", "required", "is required", nil)
 	}
 	if v.BigDecimal == nil {
-		errs.Add("bigDecimal", "required", "is required", nil)
+		errs.Add("bigDecimal", "bigDecimal", "required", "is required", nil)
 	}
 	if v.Document == nil {
-		errs.Add("document", "required", "is required", nil)
+		errs.Add("document", "document", "required", "is required", nil)
 	}
 	return errs.Err()
 }
@@ -145,13 +146,13 @@ func (v *EchoNumbersOutput) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.BigInteger == nil {
-		errs.Add("bigInteger", "required", "is required", nil)
+		errs.Add("bigInteger", "bigInteger", "required", "is required", nil)
 	}
 	if v.BigDecimal == nil {
-		errs.Add("bigDecimal", "required", "is required", nil)
+		errs.Add("bigDecimal", "bigDecimal", "required", "is required", nil)
 	}
 	if v.Document == nil {
-		errs.Add("document", "required", "is required", nil)
+		errs.Add("document", "document", "required", "is required", nil)
 	}
 	return errs.Err()
 }
@@ -168,10 +169,10 @@ func (v *GetThingInput) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.Id == nil {
-		errs.Add("id", "required", "is required", nil)
+		errs.Add("id", "id", "required", "is required", nil)
 	} else {
 		if !pattern0.MatchString(*v.Id) {
-			errs.Add("id", "string.pattern", "must match pattern `^[a-z0-9-]+$`", map[string]any{"pattern": "^[a-z0-9-]+$"})
+			errs.Add("id", "id", "string.pattern", "must match pattern `^[a-z0-9-]+$`", map[string]any{"pattern": "^[a-z0-9-]+$"})
 		}
 	}
 	return errs.Err()
@@ -189,15 +190,15 @@ func (v *GetThingOutput) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.Thing == nil {
-		errs.Add("thing", "required", "is required", nil)
+		errs.Add("thing", "thing", "required", "is required", nil)
 	} else {
-		errs.AddNested("thing", v.Thing.ValidateWith(errs.Options()))
+		errs.AddNested("thing", "thing", v.Thing.ValidateWith(errs.Options()))
 	}
 	if v.Tags != nil {
-		errs.AddNested("tags", v.Tags.ValidateWith(errs.Options()))
+		errs.AddNested("tags", "tags", v.Tags.ValidateWith(errs.Options()))
 	}
 	if v.Metadata != nil {
-		errs.AddNested("metadata", v.Metadata.ValidateWith(errs.Options()))
+		errs.AddNested("metadata", "metadata", v.Metadata.ValidateWith(errs.Options()))
 	}
 	return errs.Err()
 }
@@ -214,7 +215,7 @@ func (v *GetTimeOutput) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.Now == nil {
-		errs.Add("now", "required", "is required", nil)
+		errs.Add("now", "now", "required", "is required", nil)
 	}
 	return errs.Err()
 }
@@ -231,10 +232,10 @@ func (v *HeaderEchoInput) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.HeaderList != nil {
-		errs.AddNested("headerList", v.HeaderList.ValidateWith(errs.Options()))
+		errs.AddNested("headerList", "headerList", v.HeaderList.ValidateWith(errs.Options()))
 	}
 	if v.Extra != nil {
-		errs.AddNested("extra", v.Extra.ValidateWith(errs.Options()))
+		errs.AddNested("extra", "extra", v.Extra.ValidateWith(errs.Options()))
 	}
 	return errs.Err()
 }
@@ -251,10 +252,10 @@ func (v *HeaderEchoOutput) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.HeaderList != nil {
-		errs.AddNested("headerList", v.HeaderList.ValidateWith(errs.Options()))
+		errs.AddNested("headerList", "headerList", v.HeaderList.ValidateWith(errs.Options()))
 	}
 	if v.Extra != nil {
-		errs.AddNested("extra", v.Extra.ValidateWith(errs.Options()))
+		errs.AddNested("extra", "extra", v.Extra.ValidateWith(errs.Options()))
 	}
 	return errs.Err()
 }
@@ -271,18 +272,18 @@ func (v *PatchThingInput) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.Id == nil {
-		errs.Add("id", "required", "is required", nil)
+		errs.Add("id", "id", "required", "is required", nil)
 	} else {
 		if !pattern0.MatchString(*v.Id) {
-			errs.Add("id", "string.pattern", "must match pattern `^[a-z0-9-]+$`", map[string]any{"pattern": "^[a-z0-9-]+$"})
+			errs.Add("id", "id", "string.pattern", "must match pattern `^[a-z0-9-]+$`", map[string]any{"pattern": "^[a-z0-9-]+$"})
 		}
 	}
 	if v.Name == nil {
-		errs.Add("name", "required", "is required", nil)
+		errs.Add("name", "name", "required", "is required", nil)
 	}
 	if v.Color != nil {
 		if !(*v.Color).Valid() {
-			errs.Add("color", "enum.invalid", "must be one of: red, green, blue", map[string]any{"values": "red, green, blue"})
+			errs.Add("color", "color", "enum.invalid", "must be one of: red, green, blue", map[string]any{"values": "red, green, blue"})
 		}
 	}
 	return errs.Err()
@@ -300,9 +301,9 @@ func (v *PatchThingOutput) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.Thing == nil {
-		errs.Add("thing", "required", "is required", nil)
+		errs.Add("thing", "thing", "required", "is required", nil)
 	} else {
-		errs.AddNested("thing", v.Thing.ValidateWith(errs.Options()))
+		errs.AddNested("thing", "thing", v.Thing.ValidateWith(errs.Options()))
 	}
 	return errs.Err()
 }
@@ -319,10 +320,10 @@ func (v *SearchThingsInput) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.Colors != nil {
-		errs.AddNested("colors", v.Colors.ValidateWith(errs.Options()))
+		errs.AddNested("colors", "colors", v.Colors.ValidateWith(errs.Options()))
 	}
 	if v.Params != nil {
-		errs.AddNested("params", v.Params.ValidateWith(errs.Options()))
+		errs.AddNested("params", "params", v.Params.ValidateWith(errs.Options()))
 	}
 	return errs.Err()
 }
@@ -339,9 +340,9 @@ func (v *SearchThingsOutput) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.Things == nil {
-		errs.Add("things", "required", "is required", nil)
+		errs.Add("things", "things", "required", "is required", nil)
 	} else {
-		errs.AddNested("things", v.Things.ValidateWith(errs.Options()))
+		errs.AddNested("things", "things", v.Things.ValidateWith(errs.Options()))
 	}
 	return errs.Err()
 }
@@ -358,7 +359,7 @@ func (v *SetStatusInput) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.Code == nil {
-		errs.Add("code", "required", "is required", nil)
+		errs.Add("code", "code", "required", "is required", nil)
 	}
 	return errs.Err()
 }
@@ -375,10 +376,10 @@ func (v *SetStatusOutput) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.Status == nil {
-		errs.Add("status", "required", "is required", nil)
+		errs.Add("status", "status", "required", "is required", nil)
 	}
 	if v.Message == nil {
-		errs.Add("message", "required", "is required", nil)
+		errs.Add("message", "message", "required", "is required", nil)
 	}
 	return errs.Err()
 }
@@ -391,11 +392,11 @@ func (v StringList) Validate() error {
 // ValidateWith checks the constraints of StringList using opts.
 func (v StringList) ValidateWith(opts *smithy.Options) error {
 	errs := smithy.NewValidationErrors(opts)
-	v.validateContents(&errs, "")
+	v.validateContents(&errs, "", "")
 	return errs.Err()
 }
 
-func (v StringList) validateContents(errs *smithy.ValidationErrors, prefix string) {
+func (v StringList) validateContents(errs *smithy.ValidationErrors, prefix, wirePrefix string) {
 }
 
 // Validate checks the constraints of StringMap.
@@ -406,11 +407,11 @@ func (v StringMap) Validate() error {
 // ValidateWith checks the constraints of StringMap using opts.
 func (v StringMap) ValidateWith(opts *smithy.Options) error {
 	errs := smithy.NewValidationErrors(opts)
-	v.validateContents(&errs, "")
+	v.validateContents(&errs, "", "")
 	return errs.Err()
 }
 
-func (v StringMap) validateContents(errs *smithy.ValidationErrors, prefix string) {
+func (v StringMap) validateContents(errs *smithy.ValidationErrors, prefix, wirePrefix string) {
 }
 
 // Validate checks the constraints of Thing.
@@ -425,23 +426,55 @@ func (v *Thing) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.Id == nil {
-		errs.Add("id", "required", "is required", nil)
+		errs.Add("id", "id", "required", "is required", nil)
 	} else {
 		if !pattern0.MatchString(*v.Id) {
-			errs.Add("id", "string.pattern", "must match pattern `^[a-z0-9-]+$`", map[string]any{"pattern": "^[a-z0-9-]+$"})
+			errs.Add("id", "id", "string.pattern", "must match pattern `^[a-z0-9-]+$`", map[string]any{"pattern": "^[a-z0-9-]+$"})
 		}
 	}
 	if v.Name == nil {
-		errs.Add("name", "required", "is required", nil)
+		errs.Add("name", "name", "required", "is required", nil)
 	}
 	if v.Color != nil {
 		if !(*v.Color).Valid() {
-			errs.Add("color", "enum.invalid", "must be one of: red, green, blue", map[string]any{"values": "red, green, blue"})
+			errs.Add("color", "color", "enum.invalid", "must be one of: red, green, blue", map[string]any{"values": "red, green, blue"})
 		}
 	}
 	if v.CreatedAt == nil {
-		errs.Add("createdAt", "required", "is required", nil)
+		errs.Add("createdAt", "createdAt", "required", "is required", nil)
 	}
+	return errs.Err()
+}
+
+// Validate checks the constraints of ThingChoiceThing.
+func (v *ThingChoiceThing) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of ThingChoiceThing using opts.
+func (v *ThingChoiceThing) ValidateWith(opts *smithy.Options) error {
+	if v == nil {
+		return nil
+	}
+	errs := smithy.NewValidationErrors(opts)
+	if v.Value == nil {
+		return errs.Err()
+	}
+	errs.AddNested("", "", v.Value.ValidateWith(errs.Options()))
+	return errs.Err()
+}
+
+// Validate checks the constraints of ThingChoiceName.
+func (v *ThingChoiceName) Validate() error {
+	return v.ValidateWith(nil)
+}
+
+// ValidateWith checks the constraints of ThingChoiceName using opts.
+func (v *ThingChoiceName) ValidateWith(opts *smithy.Options) error {
+	if v == nil {
+		return nil
+	}
+	errs := smithy.NewValidationErrors(opts)
 	return errs.Err()
 }
 
@@ -453,11 +486,21 @@ func (v ThingChoiceList) Validate() error {
 // ValidateWith checks the constraints of ThingChoiceList using opts.
 func (v ThingChoiceList) ValidateWith(opts *smithy.Options) error {
 	errs := smithy.NewValidationErrors(opts)
-	v.validateContents(&errs, "")
+	v.validateContents(&errs, "", "")
 	return errs.Err()
 }
 
-func (v ThingChoiceList) validateContents(errs *smithy.ValidationErrors, prefix string) {
+func (v ThingChoiceList) validateContents(errs *smithy.ValidationErrors, prefix, wirePrefix string) {
+	for i := range v {
+		elem := v[i]
+		path := fmt.Sprintf("%s[%d]", prefix, i)
+		wirePath := fmt.Sprintf("%s[%d]", wirePrefix, i)
+		if elem != nil {
+			if u := elem; u != nil {
+				errs.AddNested(path, wirePath, u.ValidateWith(errs.Options()))
+			}
+		}
+	}
 }
 
 // Validate checks the constraints of ThingList.
@@ -468,15 +511,16 @@ func (v ThingList) Validate() error {
 // ValidateWith checks the constraints of ThingList using opts.
 func (v ThingList) ValidateWith(opts *smithy.Options) error {
 	errs := smithy.NewValidationErrors(opts)
-	v.validateContents(&errs, "")
+	v.validateContents(&errs, "", "")
 	return errs.Err()
 }
 
-func (v ThingList) validateContents(errs *smithy.ValidationErrors, prefix string) {
+func (v ThingList) validateContents(errs *smithy.ValidationErrors, prefix, wirePrefix string) {
 	for i := range v {
 		elem := v[i]
 		path := fmt.Sprintf("%s[%d]", prefix, i)
-		errs.AddNested(path, elem.ValidateWith(errs.Options()))
+		wirePath := fmt.Sprintf("%s[%d]", wirePrefix, i)
+		errs.AddNested(path, wirePath, elem.ValidateWith(errs.Options()))
 	}
 }
 
@@ -492,13 +536,13 @@ func (v *ThingNotFound) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.Message == nil {
-		errs.Add("message", "required", "is required", nil)
+		errs.Add("message", "message", "required", "is required", nil)
 	}
 	if v.Id == nil {
-		errs.Add("id", "required", "is required", nil)
+		errs.Add("id", "id", "required", "is required", nil)
 	} else {
 		if !pattern0.MatchString(*v.Id) {
-			errs.Add("id", "string.pattern", "must match pattern `^[a-z0-9-]+$`", map[string]any{"pattern": "^[a-z0-9-]+$"})
+			errs.Add("id", "id", "string.pattern", "must match pattern `^[a-z0-9-]+$`", map[string]any{"pattern": "^[a-z0-9-]+$"})
 		}
 	}
 	return errs.Err()
@@ -516,7 +560,7 @@ func (v *ThingUnavailable) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.Message == nil {
-		errs.Add("message", "required", "is required", nil)
+		errs.Add("message", "message", "required", "is required", nil)
 	}
 	return errs.Err()
 }
@@ -533,19 +577,19 @@ func (v *TimestampsInput) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.EpochSeconds == nil {
-		errs.Add("epochSeconds", "required", "is required", nil)
+		errs.Add("epochSeconds", "epochSeconds", "required", "is required", nil)
 	}
 	if v.EpochMilliseconds == nil {
-		errs.Add("epochMilliseconds", "required", "is required", nil)
+		errs.Add("epochMilliseconds", "epochMilliseconds", "required", "is required", nil)
 	}
 	if v.HttpDate == nil {
-		errs.Add("httpDate", "required", "is required", nil)
+		errs.Add("httpDate", "httpDate", "required", "is required", nil)
 	}
 	if v.DateTime == nil {
-		errs.Add("dateTime", "required", "is required", nil)
+		errs.Add("dateTime", "dateTime", "required", "is required", nil)
 	}
 	if v.EpochShape == nil {
-		errs.Add("epochShape", "required", "is required", nil)
+		errs.Add("epochShape", "epochShape", "required", "is required", nil)
 	}
 	return errs.Err()
 }
@@ -562,19 +606,19 @@ func (v *TimestampsOutput) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.EpochSeconds == nil {
-		errs.Add("epochSeconds", "required", "is required", nil)
+		errs.Add("epochSeconds", "epochSeconds", "required", "is required", nil)
 	}
 	if v.EpochMilliseconds == nil {
-		errs.Add("epochMilliseconds", "required", "is required", nil)
+		errs.Add("epochMilliseconds", "epochMilliseconds", "required", "is required", nil)
 	}
 	if v.HttpDate == nil {
-		errs.Add("httpDate", "required", "is required", nil)
+		errs.Add("httpDate", "httpDate", "required", "is required", nil)
 	}
 	if v.DateTime == nil {
-		errs.Add("dateTime", "required", "is required", nil)
+		errs.Add("dateTime", "dateTime", "required", "is required", nil)
 	}
 	if v.EpochShape == nil {
-		errs.Add("epochShape", "required", "is required", nil)
+		errs.Add("epochShape", "epochShape", "required", "is required", nil)
 	}
 	return errs.Err()
 }
@@ -591,10 +635,14 @@ func (v *UnionEchoInput) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.Choice == nil {
-		errs.Add("choice", "required", "is required", nil)
+		errs.Add("choice", "choice", "required", "is required", nil)
+	} else {
+		if u := v.Choice; u != nil {
+			errs.AddNested("choice", "choice", u.ValidateWith(errs.Options()))
+		}
 	}
 	if v.Choices != nil {
-		errs.AddNested("choices", v.Choices.ValidateWith(errs.Options()))
+		errs.AddNested("choices", "choices", v.Choices.ValidateWith(errs.Options()))
 	}
 	return errs.Err()
 }
@@ -611,10 +659,14 @@ func (v *UnionEchoOutput) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.Choice == nil {
-		errs.Add("choice", "required", "is required", nil)
+		errs.Add("choice", "choice", "required", "is required", nil)
+	} else {
+		if u := v.Choice; u != nil {
+			errs.AddNested("choice", "choice", u.ValidateWith(errs.Options()))
+		}
 	}
 	if v.Choices != nil {
-		errs.AddNested("choices", v.Choices.ValidateWith(errs.Options()))
+		errs.AddNested("choices", "choices", v.Choices.ValidateWith(errs.Options()))
 	}
 	return errs.Err()
 }
@@ -631,10 +683,10 @@ func (v *UploadDataInput) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.Id == nil {
-		errs.Add("id", "required", "is required", nil)
+		errs.Add("id", "id", "required", "is required", nil)
 	} else {
 		if !pattern0.MatchString(*v.Id) {
-			errs.Add("id", "string.pattern", "must match pattern `^[a-z0-9-]+$`", map[string]any{"pattern": "^[a-z0-9-]+$"})
+			errs.Add("id", "id", "string.pattern", "must match pattern `^[a-z0-9-]+$`", map[string]any{"pattern": "^[a-z0-9-]+$"})
 		}
 	}
 	return errs.Err()

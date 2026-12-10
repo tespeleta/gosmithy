@@ -2,9 +2,15 @@
 
 package types
 
+import (
+	"example.com/library/internal/smithy"
+)
+
 // A search result is exactly one of the supported publication kinds.
 type SearchResult interface {
 	isSearchResult()
+	Validate() error
+	ValidateWith(*smithy.Options) error
 }
 
 type SearchResultBook struct {
