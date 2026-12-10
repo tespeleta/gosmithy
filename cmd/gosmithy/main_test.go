@@ -277,3 +277,63 @@ func TestParseJSONASTInput(t *testing.T) {
 		t.Errorf("parse output missing service: %.300s", output)
 	}
 }
+
+func TestValidateConstraintTraits(t *testing.T) {
+	cases := []struct{ name, source string }{
+		{"length_on_integer", `$version: "2.0"
+namespace tdd
+
+@length(min: 1)
+integer Bad
+`},
+		{"length_min_greater_than_max", `$version: "2.0"
+namespace tdd
+
+@length(min: 5, max: 2)
+string Bad
+`},
+		{"range_on_string", `$version: "2.0"
+namespace tdd
+
+@range(min: 1, max: 2)
+string Bad
+`},
+		{"pattern_invalid_regex", `$version: "2.0"
+namespace tdd
+
+@pattern("[")
+string Bad
+`},
+		{"unique_items_on_structure", `$version: "2.0"
+namespace tdd
+
+@uniqueItems
+structure Bad {}
+`},
+		{"default_wrong_type", `$version: "2.0"
+namespace tdd
+
+structure Bad {
+    count: Integer = "not a number"
+}
+`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "model.smithy")
+			if err := os.WriteFile(path, []byte(tc.source), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			output, err := captureStdout(t, func() error {
+				return run([]string{"validate", path})
+			})
+			var exit *exitError
+			if !errors.As(err, &exit) || exit.code != 1 {
+				t.Fatalf("validate error = %v, want exit 1", err)
+			}
+			if !strings.Contains(output, "DANGER") {
+				t.Errorf("output = %q, want a DANGER event", output)
+			}
+		})
+	}
+}

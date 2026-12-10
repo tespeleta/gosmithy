@@ -136,3 +136,137 @@ func requireDangerContaining(t *testing.T, events []validation.Event, substr str
 	}
 	t.Fatalf("want a DANGER containing %q, got %v", substr, events)
 }
+
+// constraintTraitCases pins the event ID and message for each rejected trait.
+var constraintTraitCases = []struct {
+	name   string
+	source string
+	id     string
+	substr string
+}{
+	{
+		name: "length_on_integer",
+		source: `$version: "2.0"
+namespace tdd
+
+@length(min: 1)
+integer Bad
+`,
+		id:     validation.ModelInvalidTraitTarget,
+		substr: "string, blob, list, set, or map",
+	},
+	{
+		name: "length_negative_min",
+		source: `$version: "2.0"
+namespace tdd
+
+@length(min: -1)
+string Bad
+`,
+		id:     validation.ModelInvalidTraitValue,
+		substr: "negative",
+	},
+	{
+		name: "length_min_greater_than_max",
+		source: `$version: "2.0"
+namespace tdd
+
+@length(min: 5, max: 2)
+string Bad
+`,
+		id:     validation.ModelInvalidTraitValue,
+		substr: "greater than its `max`",
+	},
+	{
+		name: "range_on_string",
+		source: `$version: "2.0"
+namespace tdd
+
+@range(min: 1, max: 2)
+string Bad
+`,
+		id:     validation.ModelInvalidTraitTarget,
+		substr: "numeric",
+	},
+	{
+		name: "range_min_greater_than_max",
+		source: `$version: "2.0"
+namespace tdd
+
+@range(min: 2, max: 1)
+integer Bad
+`,
+		id:     validation.ModelInvalidTraitValue,
+		substr: "greater than",
+	},
+	{
+		name: "pattern_on_integer",
+		source: `$version: "2.0"
+namespace tdd
+
+@pattern("^[a-z]+$")
+integer Bad
+`,
+		id:     validation.ModelInvalidTraitTarget,
+		substr: "string shapes",
+	},
+	{
+		name: "pattern_invalid_regex",
+		source: `$version: "2.0"
+namespace tdd
+
+@pattern("[")
+string Bad
+`,
+		id:     validation.ModelInvalidTraitValue,
+		substr: "regular expression",
+	},
+	{
+		name: "unique_items_on_structure",
+		source: `$version: "2.0"
+namespace tdd
+
+@uniqueItems
+structure Bad {}
+`,
+		id:     validation.ModelInvalidTraitTarget,
+		substr: "list or set",
+	},
+	{
+		name: "default_wrong_type",
+		source: `$version: "2.0"
+namespace tdd
+
+structure Bad {
+    count: Integer = "not a number"
+}
+`,
+		id:     validation.ModelInvalidTraitValue,
+		substr: "does not match its target type",
+	},
+	{
+		name: "default_violates_constraints",
+		source: `$version: "2.0"
+namespace tdd
+
+structure Bad {
+    @length(min: 1, max: 3)
+    name: String = "too long"
+}
+`,
+		id:     validation.ModelInvalidTraitValue,
+		substr: "violates a constraint",
+	},
+}
+
+func TestConstraintTraitEvents(t *testing.T) {
+	for _, tc := range constraintTraitCases {
+		t.Run(tc.name, func(t *testing.T) {
+			m := assemble(t, tc.source)
+			e := findEvent(t, validation.Validate(m), tc.id)
+			if !strings.Contains(e.Message, tc.substr) {
+				t.Errorf("message %q does not contain %q", e.Message, tc.substr)
+			}
+		})
+	}
+}

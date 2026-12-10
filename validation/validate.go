@@ -52,6 +52,8 @@ func Validate(m *model.Model) []Event {
 	events = append(events, validateEnums(m)...)
 	events = append(events, validateTraitValues(m)...)
 	events = append(events, validateRangeBounds(m)...)
+	events = append(events, validateConstraintTraits(m)...)
+	events = append(events, validateDefaults(m)...)
 	events = append(events, validateJSONNames(m)...)
 	events = append(events, validateTraitConstraints(m)...)
 	events = append(events, validateTraitTargets(m)...)
@@ -907,6 +909,154 @@ func validateRangeBounds(m *model.Model) []Event {
 		}
 	}
 	return events
+}
+
+// validateConstraintTraits rejects constraint traits on shapes that cannot carry them.
+// It also rejects nonsensical bound values.
+func validateConstraintTraits(m *model.Model) []Event {
+	var events []Event
+	for _, s := range m.Shapes() {
+		target := s
+		if s.IsMember() {
+			resolved, ok := m.Shape(s.Target)
+			if !ok {
+				continue
+			}
+			target = resolved
+		}
+		events = append(events, validateLengthTrait(s, target)...)
+		events = append(events, validateRangeTrait(s, target)...)
+		events = append(events, validatePatternTrait(s, target)...)
+		events = append(events, validateUniqueItemsTrait(s)...)
+	}
+	return events
+}
+
+func validateLengthTrait(s, target *model.Shape) []Event {
+	trait, ok := s.GetTrait(model.TraitLength)
+	if !ok {
+		return nil
+	}
+	if !isLengthTarget(target.Type) {
+		return []Event{makeEvent(ModelInvalidTraitTarget, trait.Source, s.ID,
+			"Trait `%s` can only be applied to string, blob, list, set, or map shapes", model.TraitLength)}
+	}
+	min, max, _ := s.Length()
+	var events []Event
+	if min != nil && *min < 0 {
+		events = append(events, makeEvent(ModelInvalidTraitValue, trait.Source, s.ID,
+			"@length on `%s` has a negative `min` value %d", s.ID, *min))
+	}
+	if min != nil && max != nil && *min > *max {
+		events = append(events, makeEvent(ModelInvalidTraitValue, trait.Source, s.ID,
+			"@length on `%s` has a `min` value greater than its `max` value", s.ID))
+	}
+	return events
+}
+
+func isLengthTarget(t model.ShapeType) bool {
+	switch t {
+	case model.TypeString, model.TypeBlob, model.TypeList, model.TypeSet, model.TypeMap:
+		return true
+	default:
+		return false
+	}
+}
+
+func validateRangeTrait(s, target *model.Shape) []Event {
+	trait, ok := s.GetTrait(model.TraitRange)
+	if !ok {
+		return nil
+	}
+	if !isNumericType(target.Type) {
+		return []Event{makeEvent(ModelInvalidTraitTarget, trait.Source, s.ID,
+			"Trait `%s` can only be applied to numeric shapes", model.TraitRange)}
+	}
+	return nil
+}
+
+func isNumericType(t model.ShapeType) bool {
+	switch t {
+	case model.TypeByte, model.TypeShort, model.TypeInteger, model.TypeLong,
+		model.TypeFloat, model.TypeDouble, model.TypeBigInteger, model.TypeBigDecimal:
+		return true
+	default:
+		return false
+	}
+}
+
+func validatePatternTrait(s, target *model.Shape) []Event {
+	trait, ok := s.GetTrait(model.TraitPattern)
+	if !ok {
+		return nil
+	}
+	if target.Type != model.TypeString {
+		return []Event{makeEvent(ModelInvalidTraitTarget, trait.Source, s.ID,
+			"Trait `%s` can only be applied to string shapes", model.TraitPattern)}
+	}
+	pattern, ok := s.Pattern()
+	if !ok {
+		return nil
+	}
+	if _, err := regexp.Compile(pattern); err != nil {
+		return []Event{makeEvent(ModelInvalidTraitValue, trait.Source, s.ID,
+			"@pattern on `%s` is not a valid regular expression: %v", s.ID, err)}
+	}
+	return nil
+}
+
+func validateUniqueItemsTrait(s *model.Shape) []Event {
+	trait, ok := s.GetTrait(model.TraitUniqueItems)
+	if !ok {
+		return nil
+	}
+	if s.Type != model.TypeList && s.Type != model.TypeSet {
+		return []Event{makeEvent(ModelInvalidTraitTarget, trait.Source, s.ID,
+			"Trait `%s` can only be applied to list or set shapes", model.TraitUniqueItems)}
+	}
+	return nil
+}
+
+// validateDefaults checks that each @default value matches its target type.
+// It also checks that the value satisfies the effective constraints.
+func validateDefaults(m *model.Model) []Event {
+	var events []Event
+	for _, s := range m.Shapes() {
+		trait, ok := s.GetTrait(model.TraitDefault)
+		if !ok || trait.Value.Kind == model.NodeNull {
+			continue
+		}
+		target := s
+		if s.IsMember() {
+			resolved, ok := m.Shape(s.Target)
+			if !ok {
+				continue
+			}
+			target = resolved
+		}
+		if msg := checkDefaultType(m, target, trait.Value); msg != "" {
+			events = append(events, makeEvent(ModelInvalidTraitValue, trait.Source, s.ID,
+				"@default on `%s` does not match its target type: %s", s.ID, msg))
+			continue
+		}
+		if msg := checkConstraintValue(m, s, trait.Value, ""); msg != "" {
+			events = append(events, makeEvent(ModelInvalidTraitValue, trait.Source, s.ID,
+				"@default on `%s` violates a constraint: %s", s.ID, msg))
+		}
+	}
+	return events
+}
+
+// checkDefaultType validates a default value against target.
+// A timestamp default may be written as a number or a string.
+func checkDefaultType(m *model.Model, target *model.Shape, value model.Node) string {
+	if target.Type == model.TypeTimestamp {
+		if value.Kind != model.NodeNumber && value.Kind != model.NodeString {
+			return fmt.Sprintf("expected a string or number timestamp value, but found %s", value.Kind)
+		}
+		return ""
+	}
+	return checkTraitValue(m, target, value, 0)
 }
 
 func enumValues(m *model.Model, enum *model.Shape) map[string]bool {
