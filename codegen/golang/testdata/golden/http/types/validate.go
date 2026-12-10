@@ -458,6 +458,7 @@ func (v *ThingChoiceThing) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.Value == nil {
+		errs.Add("", "", "union.invalid", "must be set", nil)
 		return errs.Err()
 	}
 	errs.AddNested("", "", v.Value.ValidateWith(errs.Options()))

@@ -26,6 +26,7 @@ const (
 	codeNumberMinimum    = "number.minimum"
 	codeNumberMaximum    = "number.maximum"
 	codeEnumInvalid      = "enum.invalid"
+	codeUnionInvalid     = "union.invalid"
 )
 
 func (g *generator) emitValidateFile() ([]byte, error) {
@@ -809,6 +810,7 @@ func (g *generator) emitUnionValidator(w *fileWriter, shape *model.Shape) error 
 		if unionValueNilable(target) {
 			w.Line("if v.Value == nil {")
 			w.In()
+			w.Line("errs.Add(%s, %s, %s, %s, nil)", quoted(""), quoted(""), quoted(codeUnionInvalid), quoted("must be set"))
 			w.Line("return errs.Err()")
 			w.Out()
 			w.Line("}")

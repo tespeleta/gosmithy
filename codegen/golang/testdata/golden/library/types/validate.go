@@ -346,6 +346,7 @@ func (v *SearchResultBook) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.Value == nil {
+		errs.Add("", "", "union.invalid", "must be set", nil)
 		return errs.Err()
 	}
 	errs.AddNested("", "", v.Value.ValidateWith(errs.Options()))
@@ -364,6 +365,7 @@ func (v *SearchResultMagazine) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.Value == nil {
+		errs.Add("", "", "union.invalid", "must be set", nil)
 		return errs.Err()
 	}
 	errs.AddNested("", "", v.Value.ValidateWith(errs.Options()))
@@ -382,6 +384,7 @@ func (v *SearchResultExternal) ValidateWith(opts *smithy.Options) error {
 	}
 	errs := smithy.NewValidationErrors(opts)
 	if v.Value == nil {
+		errs.Add("", "", "union.invalid", "must be set", nil)
 		return errs.Err()
 	}
 	errs.AddNested("", "", v.Value.ValidateWith(errs.Options()))

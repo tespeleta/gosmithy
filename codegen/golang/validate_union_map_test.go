@@ -45,6 +45,13 @@ union Choice {
     label: String
 
     kind: Kind
+
+    extra: Extra
+}
+
+structure Extra {
+    @length(min: 2)
+    value: String
 }
 
 enum Kind {
@@ -155,6 +162,18 @@ func TestUnionWrapperValidate(t *testing.T) {
 	}
 }
 
+func TestUnionInvalidValue(t *testing.T) {
+	errs := errorsOf(t, (&ChoiceExtra{}).Validate())
+	if len(errs.Errors) != 1 || errs.Errors[0].Code != "union.invalid" {
+		t.Fatalf("wrapper errors = %+v, want union.invalid", errs.Errors)
+	}
+	in := &In{Choice: &ChoiceExtra{}, Name: ptr("abcd")}
+	errs = errorsOf(t, in.Validate())
+	if len(errs.Errors) != 1 || errs.Errors[0].Path != "choice" || errs.Errors[0].Code != "union.invalid" {
+		t.Fatalf("input errors = %+v, want choice union.invalid", errs.Errors)
+	}
+}
+
 func TestUnionAbortEarly(t *testing.T) {
 	in := &In{Choice: &ChoiceLabel{Value: "x"}, Attributes: Attributes{"BAD": "x"}, Name: ptr("ab")}
 	errs := errorsOf(t, in.ValidateWith(&smithy.Options{AbortEarly: true}))
@@ -166,5 +185,5 @@ func TestUnionAbortEarly(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "types", "validate_union_map_test.go"), []byte(testSrc), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	runGo(t, dir, "test", "-run", "TestUnionAndMapValidation|TestUnionWrapperValidate|TestUnionAbortEarly", "./types")
+	runGo(t, dir, "test", "-run", "TestUnionAndMapValidation|TestUnionWrapperValidate|TestUnionInvalidValue|TestUnionAbortEarly", "./types")
 }
