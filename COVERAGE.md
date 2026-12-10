@@ -364,7 +364,7 @@ specification.
   - [x] One-member JSON object encoding/decoding; exactly one key is required.
   - [x] Union member docs and constraints on member targets.
   - [x] `@jsonName` is honored in union keys.
-  - [ ] Union values are not validated by generated validators.
+  - [x] Union values are validated by generated validators (wrapper `Validate`/`ValidateWith`).
   - [ ] Unknown union members are rejected; the protocol's general rule that
         unknown JSON fields are ignored applies only to structures.
   - [ ] Adding union members is a model edit only; no compatibility checking is
@@ -542,14 +542,11 @@ specification.
   - [x] Nested structure and collection validation paths.
   - [x] Server-side operation input validation maps failures to HTTP 400.
   - [ ] Client-side input validation is not generated.
-  - [ ] Constraint traits are not enforced by model validation itself; they are
-        code-generation semantics.
-  - [ ] Constraint trait target/selector applicability is not validated; for
-        example `@length` on a structure is accepted and ignored.
-  - [ ] Invalid bounds such as `min > max` or negative lengths are not checked.
-  - [ ] Invalid regular expressions in applied `@pattern` values are silently
-        ignored by the model validator; only the Go generator rejects
-        RE2-incompatible patterns.
+  - [x] Constraint traits are also enforced by model validation.
+  - [x] Target applicability is checked for `@length`, `@range`, `@pattern`,
+        and `@uniqueItems`.
+  - [x] Invalid bounds such as `min > max` or negative lengths are rejected.
+  - [x] Invalid regular expressions in applied `@pattern` values are rejected.
 - [x] **`idRef` trait**
   - [x] Trait value is parsed and exposed by `Shape.IDRef()`.
   - [x] `failWhenMissing` is exposed.
@@ -567,9 +564,9 @@ specification.
   - [x] Duplicate patterns become one package-level `regexp.MustCompile`.
   - [x] Invalid or RE2-incompatible patterns fail generation with a DANGER
         diagnostic.
+  - [x] Non-string `@pattern` targets are rejected by model validation.
   - [ ] ECMAScript regular-expression semantics are not implemented; Go RE2 is
         the supported dialect.
-  - [ ] Patterns are not checked against non-string targets by a trait selector.
 - [x] **`private` trait**
   - [x] Prelude visibility: private prelude shapes are not relative-name
         targets.
@@ -582,13 +579,14 @@ specification.
   - [x] Member-level override.
   - [x] Fractional bounds on integral shapes produce `Model.InvalidTraitValue`.
   - [x] `min` greater than `max` produces `Model.InvalidTraitValue`.
+  - [x] Non-numeric targets produce `Model.InvalidTraitTarget`.
 - [x] **`uniqueItems` trait**
   - [x] Parsed and applied to list/set targets.
   - [x] Generated O(n²) validation using Go value equality
         (`reflect.DeepEqual`).
   - [x] Member-level override.
-  - [ ] No model validator checks `@uniqueItems` target applicability or its
-        conflict with `@sparse`.
+  - [x] Model validation rejects `@uniqueItems` on non-list/set shapes.
+  - [ ] The `@uniqueItems` conflict with `@sparse` is not checked.
   - [ ] Smithy value equality for every edge case (for example NaN) is not
         separately modelled; Go equality is the implementation.
 - [x] **Value equality**
@@ -612,7 +610,7 @@ specification.
   - [x] Parsed from `@default(...)` and the member `= value` shorthand.
   - [x] Stored on the member shape and exposed by `Shape.Default()`.
   - [ ] Defaults are not applied to generated types or values.
-  - [ ] Default value constraints are not enforced.
+  - [x] Default values are type-checked against the target and its constraints.
   - [ ] Default values are not serialized when a member is absent.
   - [ ] API-design and default-update compatibility rules are not checked.
 - [ ] **`addedDefault` trait**
@@ -1530,7 +1528,12 @@ project includes what the generator can emit.
 
 ### Generated validation
 
-- [x] `Validate()` on every structure, named list, named set, and named map.
+- [x] `Validate()` on every structure, named list, named set, named map, and
+      union wrapper.
+- [x] `ValidateWith(*Options)` with abort-early and per-code message overrides.
+- [x] Stable error codes and Params (`required`, `string.minLength`,
+      `number.minimum`, `enum.invalid`, and so on).
+- [x] `JSONPointer()` renders pointers with `@jsonName` wire names.
 - [x] Nil receivers are valid.
 - [x] `@required` uses nil as absence for pointers/nilables; required scalars
       are plain values whose absence or `null` is recorded by the generated
@@ -1546,8 +1549,8 @@ project includes what the generator can emit.
 - [x] Nested validation with paths such as `a.b`, `tags[0]`, and `index[key]`.
 - [x] Member constraints override target-shape constraints.
 - [x] Sparse nil values are skipped.
-- [ ] Union value validation.
-- [ ] Map-key validation.
+- [x] Union value validation.
+- [x] Map-key validation, including enum keys and key constraints.
 - [x] `@range` on bigInteger/bigDecimal.
 - [ ] `@default`/`@clientOptional` validation effects.
 - [x] Enum/intEnum membership validation for members, `Optional` values, and
@@ -1739,8 +1742,7 @@ missed in the tree above:
 15. JSON AST output is not implemented; `model --json` is a debug view.
 16. The JSON AST loader ignores unknown properties and does not check every
     required AST property.
-17. Client input validation, server output validation, union value validation,
-    and map-key validation are not generated.
+17. Client input validation and server output validation are not generated.
 18. Only Go, OpenAPI, and docs are generated; `httpJson` is the only wire
     protocol.
 19. Map keys and resource identifiers may target enums; the spec requires
