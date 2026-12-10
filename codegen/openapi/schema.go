@@ -337,52 +337,53 @@ func (b *builder) memberOverlay(member, target *model.Shape) *Schema {
 
 func (b *builder) applyMemberConstraints(schema *Schema, member, target *model.Shape) bool {
 	changed := false
+	c := model.EffectiveConstraints(b.model, member, target)
 	if member.HasTrait(model.TraitLength) {
-		min, max, _ := member.Length()
 		switch {
 		case target != nil && (target.Type == model.TypeList || target.Type == model.TypeSet):
-			if min != nil {
-				schema.MinItems = min
+			if c.LengthMin != nil {
+				schema.MinItems = c.LengthMin
 				changed = true
 			}
-			if max != nil {
-				schema.MaxItems = max
+			if c.LengthMax != nil {
+				schema.MaxItems = c.LengthMax
 				changed = true
 			}
 		case target != nil && target.Type == model.TypeMap:
-			if min != nil {
-				schema.MinProperties = min
+			if c.LengthMin != nil {
+				schema.MinProperties = c.LengthMin
 				changed = true
 			}
-			if max != nil {
-				schema.MaxProperties = max
+			if c.LengthMax != nil {
+				schema.MaxProperties = c.LengthMax
 				changed = true
 			}
 		default:
-			if min != nil {
-				schema.MinLength = min
+			if c.LengthMin != nil {
+				schema.MinLength = c.LengthMin
 				changed = true
 			}
-			if max != nil {
-				schema.MaxLength = max
+			if c.LengthMax != nil {
+				schema.MaxLength = c.LengthMax
 				changed = true
 			}
 		}
 	}
 	if member.HasTrait(model.TraitRange) {
-		min, max, _ := member.Range()
-		if min != nil {
-			schema.Min = min
+		if c.RangeMin != nil && c.RangeMin.Value != nil {
+			schema.Min = c.RangeMin.Value
 			changed = true
 		}
-		if max != nil {
-			schema.Max = max
+		if c.RangeMax != nil && c.RangeMax.Value != nil {
+			schema.Max = c.RangeMax.Value
 			changed = true
 		}
 	}
-	if pattern, ok := member.Pattern(); ok && pattern != "" {
-		schema.Pattern = pattern
-		changed = true
+	if member.HasTrait(model.TraitPattern) {
+		if c.Pattern != nil && *c.Pattern != "" {
+			schema.Pattern = *c.Pattern
+			changed = true
+		}
 	}
 	if member.HasTrait(model.TraitUniqueItems) && target != nil &&
 		(target.Type == model.TypeList || target.Type == model.TypeSet) {
@@ -393,27 +394,30 @@ func (b *builder) applyMemberConstraints(schema *Schema, member, target *model.S
 }
 
 func (b *builder) applyShapeConstraints(schema *Schema, shape *model.Shape) {
-	if min, max, ok := shape.Length(); ok {
+	c := model.EffectiveConstraints(b.model, nil, shape)
+	if c.LengthMin != nil || c.LengthMax != nil {
 		switch shape.Type {
 		case model.TypeString, model.TypeBlob:
-			schema.MinLength = min
-			schema.MaxLength = max
+			schema.MinLength = c.LengthMin
+			schema.MaxLength = c.LengthMax
 		case model.TypeList, model.TypeSet:
-			schema.MinItems = min
-			schema.MaxItems = max
+			schema.MinItems = c.LengthMin
+			schema.MaxItems = c.LengthMax
 		case model.TypeMap:
-			schema.MinProperties = min
-			schema.MaxProperties = max
+			schema.MinProperties = c.LengthMin
+			schema.MaxProperties = c.LengthMax
 		}
 	}
-	if min, max, ok := shape.Range(); ok {
-		schema.Min = min
-		schema.Max = max
+	if c.RangeMin != nil && c.RangeMin.Value != nil {
+		schema.Min = c.RangeMin.Value
 	}
-	if pattern, ok := shape.Pattern(); ok && pattern != "" {
-		schema.Pattern = pattern
+	if c.RangeMax != nil && c.RangeMax.Value != nil {
+		schema.Max = c.RangeMax.Value
 	}
-	if shape.HasTrait(model.TraitUniqueItems) {
+	if c.Pattern != nil && *c.Pattern != "" {
+		schema.Pattern = *c.Pattern
+	}
+	if c.UniqueItems {
 		schema.UniqueItems = true
 	}
 }

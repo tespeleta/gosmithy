@@ -9,121 +9,47 @@ import (
 	"github.com/tespeleta/gosmithy/model"
 )
 
-// rangeBound is one @range bound. text keeps the original Smithy number
-// lexeme, which is required for bigInteger/bigDecimal; value is the parsed
-// float used by byte/short/integer/long/float/double.
-type rangeBound struct {
-	text     string
-	value    float64
-	hasValue bool
+// constraintsFor returns the constraints that apply to a member or shape.
+// Range bounds that do not fit a float64 are skipped for non-big numeric types.
+func (g *generator) constraintsFor(member, target *model.Shape) model.Constraints {
+	c := model.EffectiveConstraints(g.m, member, target)
+	if target == nil && member != nil {
+		target, _ = g.m.Shape(member.Target)
+	}
+	if target == nil || target.Type == model.TypeBigInteger || target.Type == model.TypeBigDecimal {
+		return c
+	}
+	// A non-representable float bound is skipped instead of emitted as a bad constant.
+	c.RangeMin = representableBound(c.RangeMin)
+	c.RangeMax = representableBound(c.RangeMax)
+	return c
 }
 
-// constraints is the effective set of constraints for a member or shape.
-// Member constraints override target shape constraints, per Smithy semantics.
-type constraints struct {
-	lengthMin   *int
-	lengthMax   *int
-	rangeMin    *rangeBound
-	rangeMax    *rangeBound
-	pattern     *string
-	uniqueItems bool
-}
-
-// constraintsFor resolves effective constraints from a member (which may be
-// nil) and its target shape.
-func (g *generator) constraintsFor(member, target *model.Shape) constraints {
-	var out constraints
-	out.lengthMin, out.lengthMax = overrideLength(member, target)
-	out.rangeMin, out.rangeMax = overrideRange(member, target)
-	out.pattern = overridePattern(member, target)
-	if member != nil && member.HasTrait(model.TraitUniqueItems) {
-		out.uniqueItems = true
-	} else if target != nil && target.HasTrait(model.TraitUniqueItems) {
-		out.uniqueItems = true
-	}
-	return out
-}
-
-func overrideLength(member, target *model.Shape) (min, max *int) {
-	if member != nil && member.HasTrait(model.TraitLength) {
-		min, max, _ = member.Length()
-		return min, max
-	}
-	if target != nil && target.HasTrait(model.TraitLength) {
-		min, max, _ = target.Length()
-		return min, max
-	}
-	return nil, nil
-}
-
-func overrideRange(member, target *model.Shape) (min, max *rangeBound) {
-	var shape *model.Shape
-	switch {
-	case member != nil && member.HasTrait(model.TraitRange):
-		shape = member
-	case target != nil && target.HasTrait(model.TraitRange):
-		shape = target
-	default:
-		return nil, nil
-	}
-	minFloat, maxFloat, _ := shape.Range()
-	minText, maxText, _ := shape.RangeBounds()
-	resolved := target
-	if resolved == nil {
-		resolved = member
-	}
-	return newRangeBound(resolved, minText, minFloat), newRangeBound(resolved, maxText, maxFloat)
-}
-
-func newRangeBound(target *model.Shape, text *string, value *float64) *rangeBound {
-	if text == nil {
+// representableBound drops a bound that has no float64 form.
+func representableBound(bound *model.RangeBound) *model.RangeBound {
+	if bound == nil || bound.Value == nil {
 		return nil
 	}
-	if target != nil && (target.Type == model.TypeBigInteger || target.Type == model.TypeBigDecimal) {
-		return &rangeBound{text: *text}
-	}
-	// Preserve the previous behavior for non-Big types: a bound that cannot be
-	// represented as a float is silently skipped by the generator.
-	if value == nil {
-		return nil
-	}
-	return &rangeBound{text: *text, value: *value, hasValue: true}
-}
-
-func overridePattern(member, target *model.Shape) *string {
-	var shape *model.Shape
-	switch {
-	case member != nil && member.HasTrait(model.TraitPattern):
-		shape = member
-	case target != nil && target.HasTrait(model.TraitPattern):
-		shape = target
-	default:
-		return nil
-	}
-	pattern, ok := shape.Pattern()
-	if !ok {
-		return nil
-	}
-	return &pattern
+	return bound
 }
 
 // hasApplicable reports whether any effective constraint applies to target.
-func (c constraints) hasApplicable(target *model.Shape) bool {
+func hasApplicable(c model.Constraints, target *model.Shape) bool {
 	if target == nil {
 		return false
 	}
 	switch target.Type {
 	case model.TypeString:
-		return c.lengthMin != nil || c.lengthMax != nil || c.pattern != nil
+		return c.LengthMin != nil || c.LengthMax != nil || c.Pattern != nil
 	case model.TypeBlob:
-		return c.lengthMin != nil || c.lengthMax != nil
+		return c.LengthMin != nil || c.LengthMax != nil
 	case model.TypeList, model.TypeSet:
-		return c.lengthMin != nil || c.lengthMax != nil || c.uniqueItems
+		return c.LengthMin != nil || c.LengthMax != nil || c.UniqueItems
 	case model.TypeMap:
-		return c.lengthMin != nil || c.lengthMax != nil
+		return c.LengthMin != nil || c.LengthMax != nil
 	case model.TypeByte, model.TypeShort, model.TypeInteger, model.TypeLong,
 		model.TypeFloat, model.TypeDouble, model.TypeBigInteger, model.TypeBigDecimal:
-		return c.rangeMin != nil || c.rangeMax != nil
+		return c.RangeMin != nil || c.RangeMax != nil
 	default:
 		return false
 	}
@@ -199,46 +125,46 @@ func lengthMessage(min bool, n int, unit string) string {
 }
 
 // rangeCondition renders the comparison for one @range bound.
-func rangeCondition(target *model.Shape, expr string, bound *rangeBound, min bool) (string, error) {
+func rangeCondition(target *model.Shape, expr string, bound *model.RangeBound, min bool) (string, error) {
 	op := ">"
 	if min {
 		op = "<"
 	}
 	switch target.Type {
 	case model.TypeByte, model.TypeShort, model.TypeInteger, model.TypeLong:
-		if !bound.hasValue {
-			return "", fmt.Errorf("@range bound %q is not representable", bound.text)
+		if bound.Value == nil {
+			return "", fmt.Errorf("@range bound %q is not representable", bound.Text)
 		}
-		if isIntegral(bound.value) && bound.value >= math.MinInt64 && bound.value <= math.MaxInt64 {
+		if isIntegral(*bound.Value) && *bound.Value >= math.MinInt64 && *bound.Value <= math.MaxInt64 {
 			// Compare in int64 so a bound outside the Go type's range does not
 			// produce an overflow in the generated constant expression.
-			return fmt.Sprintf("int64(%s) %s %d", expr, op, int64(bound.value)), nil
+			return fmt.Sprintf("int64(%s) %s %d", expr, op, int64(*bound.Value)), nil
 		}
-		literal, err := float64Literal(bound.value)
+		literal, err := float64Literal(*bound.Value)
 		if err != nil {
 			return "", err
 		}
 		return fmt.Sprintf("float64(%s) %s %s", expr, op, literal), nil
 	case model.TypeFloat:
-		if !bound.hasValue {
-			return "", fmt.Errorf("@range bound %q is not representable", bound.text)
+		if bound.Value == nil {
+			return "", fmt.Errorf("@range bound %q is not representable", bound.Text)
 		}
-		literal, err := float32Literal(bound.value)
+		literal, err := float32Literal(*bound.Value)
 		if err != nil {
 			return "", err
 		}
 		return fmt.Sprintf("%s %s float32(%s)", expr, op, literal), nil
 	case model.TypeDouble:
-		if !bound.hasValue {
-			return "", fmt.Errorf("@range bound %q is not representable", bound.text)
+		if bound.Value == nil {
+			return "", fmt.Errorf("@range bound %q is not representable", bound.Text)
 		}
-		literal, err := float64Literal(bound.value)
+		literal, err := float64Literal(*bound.Value)
 		if err != nil {
 			return "", err
 		}
 		return fmt.Sprintf("%s %s %s", expr, op, literal), nil
 	case model.TypeBigInteger:
-		literal, err := bigIntegerLiteral(bound.text)
+		literal, err := bigIntegerLiteral(bound.Text)
 		if err != nil {
 			return "", err
 		}
@@ -252,7 +178,7 @@ func rangeCondition(target *model.Shape, expr string, bound *rangeBound, min boo
 		if min {
 			helper = "decimalLess"
 		}
-		return fmt.Sprintf("%s(%s, Decimal(%s))", helper, expr, quoted(bound.text)), nil
+		return fmt.Sprintf("%s(%s, Decimal(%s))", helper, expr, quoted(bound.Text)), nil
 	default:
 		return "", fmt.Errorf("range constraints on %s shapes are not supported", target.Type)
 	}
@@ -272,16 +198,16 @@ func bigIntegerLiteral(text string) (string, error) {
 	return r.Num().String(), nil
 }
 
-func rangeMessage(target *model.Shape, bound *rangeBound, min bool) string {
+func rangeMessage(target *model.Shape, bound *model.RangeBound, min bool) string {
 	relation := "less than or equal to"
 	if min {
 		relation = "greater than or equal to"
 	}
 	switch target.Type {
 	case model.TypeBigInteger, model.TypeBigDecimal:
-		return "must be " + relation + " " + bound.text
+		return "must be " + relation + " " + bound.Text
 	default:
-		return "must be " + relation + " " + formatRangeFloat(bound.value)
+		return "must be " + relation + " " + formatRangeFloat(*bound.Value)
 	}
 }
 

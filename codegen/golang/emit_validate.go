@@ -244,7 +244,7 @@ func (g *generator) memberValueChecks(member, target *model.Shape) bool {
 	case model.TypeUnion:
 		return false
 	default:
-		return isEnumLike(target) || g.constraintsFor(member, target).hasApplicable(target)
+		return isEnumLike(target) || hasApplicable(g.constraintsFor(member, target), target)
 	}
 }
 
@@ -281,7 +281,7 @@ func (g *generator) emitMemberValue(w *fileWriter, member, target *model.Shape, 
 	}
 
 	c := g.constraintsFor(member, target)
-	hasConstraints := c.hasApplicable(target)
+	hasConstraints := hasApplicable(c, target)
 	if !hasConstraints && !isEnumLike(target) {
 		return nil
 	}
@@ -405,7 +405,7 @@ func (g *generator) needsElementValidation(member, target *model.Shape) bool {
 	case model.TypeUnion:
 		return false
 	default:
-		return isEnumLike(target) || g.constraintsFor(member, target).hasApplicable(target)
+		return isEnumLike(target) || hasApplicable(g.constraintsFor(member, target), target)
 	}
 }
 
@@ -441,7 +441,7 @@ func (g *generator) emitElementValue(w *fileWriter, member, target *model.Shape,
 	}
 
 	c := g.constraintsFor(member, target)
-	hasConstraints := c.hasApplicable(target)
+	hasConstraints := hasApplicable(c, target)
 	if !hasConstraints && !isEnumLike(target) {
 		return nil
 	}
@@ -514,84 +514,84 @@ func enumMembershipMessage(values []enumValue) string {
 	return "must be one of: " + strings.Join(allowed, ", ")
 }
 
-func (g *generator) emitConstraintChecks(w *fileWriter, target *model.Shape, c constraints, expr, pathExpr string) error {
+func (g *generator) emitConstraintChecks(w *fileWriter, target *model.Shape, c model.Constraints, expr, pathExpr string) error {
 	if target == nil {
 		return nil
 	}
 
-	if c.lengthMin != nil || c.lengthMax != nil {
+	if c.LengthMin != nil || c.LengthMax != nil {
 		lengthExpr, ok := lengthExpression(target, g.stringValueExpr(target, expr))
 		if ok {
 			_, unit := lengthNoun(target)
 			if target.Type == model.TypeString {
 				w.AddImport("unicode/utf8", "")
 			}
-			if c.lengthMin != nil {
-				w.Line("if %s < %d {", lengthExpr, *c.lengthMin)
+			if c.LengthMin != nil {
+				w.Line("if %s < %d {", lengthExpr, *c.LengthMin)
 				w.In()
-				w.Line("errs.Add(%s, %s)", pathExpr, quoted(lengthMessage(true, *c.lengthMin, unit)))
+				w.Line("errs.Add(%s, %s)", pathExpr, quoted(lengthMessage(true, *c.LengthMin, unit)))
 				w.Out()
 				w.Line("}")
 			}
-			if c.lengthMax != nil {
-				w.Line("if %s > %d {", lengthExpr, *c.lengthMax)
+			if c.LengthMax != nil {
+				w.Line("if %s > %d {", lengthExpr, *c.LengthMax)
 				w.In()
-				w.Line("errs.Add(%s, %s)", pathExpr, quoted(lengthMessage(false, *c.lengthMax, unit)))
+				w.Line("errs.Add(%s, %s)", pathExpr, quoted(lengthMessage(false, *c.LengthMax, unit)))
 				w.Out()
 				w.Line("}")
 			}
 		}
 	}
 
-	if c.rangeMin != nil {
+	if c.RangeMin != nil {
 		switch target.Type {
 		case model.TypeBigInteger:
 			g.needsBigIntRange = true
 		case model.TypeBigDecimal:
 			g.needsBigDecimalRange = true
 		}
-		condition, err := rangeCondition(target, expr, c.rangeMin, true)
+		condition, err := rangeCondition(target, expr, c.RangeMin, true)
 		if err != nil {
 			return fmt.Errorf("golang: @range on `%s`: %w", target.ID, err)
 		}
 		w.Line("if %s {", condition)
 		w.In()
-		w.Line("errs.Add(%s, %s)", pathExpr, quoted(rangeMessage(target, c.rangeMin, true)))
+		w.Line("errs.Add(%s, %s)", pathExpr, quoted(rangeMessage(target, c.RangeMin, true)))
 		w.Out()
 		w.Line("}")
 	}
-	if c.rangeMax != nil {
+	if c.RangeMax != nil {
 		switch target.Type {
 		case model.TypeBigInteger:
 			g.needsBigIntRange = true
 		case model.TypeBigDecimal:
 			g.needsBigDecimalRange = true
 		}
-		condition, err := rangeCondition(target, expr, c.rangeMax, false)
+		condition, err := rangeCondition(target, expr, c.RangeMax, false)
 		if err != nil {
 			return fmt.Errorf("golang: @range on `%s`: %w", target.ID, err)
 		}
 		w.Line("if %s {", condition)
 		w.In()
-		w.Line("errs.Add(%s, %s)", pathExpr, quoted(rangeMessage(target, c.rangeMax, false)))
+		w.Line("errs.Add(%s, %s)", pathExpr, quoted(rangeMessage(target, c.RangeMax, false)))
 		w.Out()
 		w.Line("}")
 	}
 
-	if c.pattern != nil && target.Type == model.TypeString {
-		name, err := g.registerPattern(*c.pattern, target.ID, target.Source)
+	if c.Pattern != nil && target.Type == model.TypeString {
+		name, err := g.registerPattern(*c.Pattern, target.ID, target.Source)
 		if err != nil {
 			return err
 		}
 		w.AddImport("regexp", "")
 		w.Line("if !%s.MatchString(%s) {", name, g.stringValueExpr(target, expr))
 		w.In()
-		w.Line("errs.Add(%s, %s)", pathExpr, quoted("must match pattern `"+*c.pattern+"`"))
+		w.Line("errs.Add(%s, %s)", pathExpr, quoted("must match pattern `"+*c.Pattern+"`"))
 		w.Out()
 		w.Line("}")
 	}
 
-	if c.uniqueItems && (target.Type == model.TypeList || target.Type == model.TypeSet) {
+	if c.UniqueItems && (target.Type == model.TypeList || target.Type == model.TypeSet) {
 		w.AddImport("reflect", "")
 		w.AddImport("fmt", "")
 		w.Line("for i := 0; i < len(%s); i++ {", expr)

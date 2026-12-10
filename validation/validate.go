@@ -669,7 +669,7 @@ func checkConstraintValue(m *model.Model, shape *model.Shape, value model.Node, 
 		if !ok {
 			return ""
 		}
-		if msg := checkEffectiveConstraints(shape, target, value, path); msg != "" {
+		if msg := checkEffectiveConstraints(m, shape, target, value, path); msg != "" {
 			return msg
 		}
 		return walkConstraintValue(m, target, value, path, false)
@@ -733,56 +733,29 @@ func walkConstraintValue(m *model.Model, shape *model.Shape, value model.Node, p
 	return ""
 }
 
-func checkEffectiveConstraints(member, target *model.Shape, value model.Node, path string) string {
-	if member.HasTrait(model.TraitRange) {
-		if msg := checkRangeConstraint(member, value, path); msg != "" {
-			return msg
-		}
-	} else if target != nil && target.HasTrait(model.TraitRange) {
-		if msg := checkRangeConstraint(target, value, path); msg != "" {
-			return msg
-		}
-	}
-	if member.HasTrait(model.TraitLength) {
-		if msg := checkLengthConstraint(member, value, path); msg != "" {
-			return msg
-		}
-	} else if target != nil && target.HasTrait(model.TraitLength) {
-		if msg := checkLengthConstraint(target, value, path); msg != "" {
-			return msg
-		}
-	}
-	if member.HasTrait(model.TraitPattern) {
-		if msg := checkPatternConstraint(member, value, path); msg != "" {
-			return msg
-		}
-	} else if target != nil && target.HasTrait(model.TraitPattern) {
-		if msg := checkPatternConstraint(target, value, path); msg != "" {
-			return msg
-		}
-	}
-	return ""
+func checkEffectiveConstraints(m *model.Model, member, target *model.Shape, value model.Node, path string) string {
+	return checkConstraints(model.EffectiveConstraints(m, member, target), value, path)
 }
 
 func checkShapeConstraints(shape *model.Shape, value model.Node, path string) string {
-	if msg := checkRangeConstraint(shape, value, path); msg != "" {
+	return checkConstraints(model.EffectiveConstraints(nil, nil, shape), value, path)
+}
+
+func checkConstraints(c model.Constraints, value model.Node, path string) string {
+	if msg := checkRangeConstraint(c.RangeMin, c.RangeMax, value, path); msg != "" {
 		return msg
 	}
-	if msg := checkLengthConstraint(shape, value, path); msg != "" {
+	if msg := checkLengthConstraint(c.LengthMin, c.LengthMax, value, path); msg != "" {
 		return msg
 	}
-	if msg := checkPatternConstraint(shape, value, path); msg != "" {
+	if msg := checkPatternConstraint(c.Pattern, value, path); msg != "" {
 		return msg
 	}
 	return ""
 }
 
-func checkRangeConstraint(shape *model.Shape, value model.Node, path string) string {
-	if value.Kind != model.NodeNumber {
-		return ""
-	}
-	min, max, ok := shape.RangeBounds()
-	if !ok {
+func checkRangeConstraint(min, max *model.RangeBound, value model.Node, path string) string {
+	if value.Kind != model.NodeNumber || (min == nil && max == nil) {
 		return ""
 	}
 	v, ok := numberRat(value.Num)
@@ -790,13 +763,13 @@ func checkRangeConstraint(shape *model.Shape, value model.Node, path string) str
 		return ""
 	}
 	if min != nil {
-		if bound, ok := numberRat(*min); ok && v.Cmp(bound) < 0 {
-			return fmt.Sprintf("%svalue %s is less than the minimum %s", path, value.Num, *min)
+		if bound, ok := numberRat(min.Text); ok && v.Cmp(bound) < 0 {
+			return fmt.Sprintf("%svalue %s is less than the minimum %s", path, value.Num, min.Text)
 		}
 	}
 	if max != nil {
-		if bound, ok := numberRat(*max); ok && v.Cmp(bound) > 0 {
-			return fmt.Sprintf("%svalue %s is greater than the maximum %s", path, value.Num, *max)
+		if bound, ok := numberRat(max.Text); ok && v.Cmp(bound) > 0 {
+			return fmt.Sprintf("%svalue %s is greater than the maximum %s", path, value.Num, max.Text)
 		}
 	}
 	return ""
@@ -808,9 +781,8 @@ func numberRat(text string) (*big.Rat, bool) {
 	return new(big.Rat).SetString(text)
 }
 
-func checkLengthConstraint(shape *model.Shape, value model.Node, path string) string {
-	min, max, ok := shape.Length()
-	if !ok {
+func checkLengthConstraint(min, max *int, value model.Node, path string) string {
+	if min == nil && max == nil {
 		return ""
 	}
 	var n int
@@ -833,20 +805,16 @@ func checkLengthConstraint(shape *model.Shape, value model.Node, path string) st
 	return ""
 }
 
-func checkPatternConstraint(shape *model.Shape, value model.Node, path string) string {
-	if value.Kind != model.NodeString {
+func checkPatternConstraint(pattern *string, value model.Node, path string) string {
+	if value.Kind != model.NodeString || pattern == nil {
 		return ""
 	}
-	pattern, ok := shape.Pattern()
-	if !ok {
-		return ""
-	}
-	matched, err := regexp.MatchString(pattern, value.Str)
+	matched, err := regexp.MatchString(*pattern, value.Str)
 	if err != nil {
 		return ""
 	}
 	if !matched {
-		return fmt.Sprintf("%svalue %q does not match pattern %q", path, value.Str, pattern)
+		return fmt.Sprintf("%svalue %q does not match pattern %q", path, value.Str, *pattern)
 	}
 	return ""
 }
